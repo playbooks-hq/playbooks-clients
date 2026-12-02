@@ -4,7 +4,7 @@ from playbooks_sdk.resource import ApiResponse, Data, Identifier, identifier
 from playbooks_sdk.sync.core import Endpoint
 
 
-class Subagents(Endpoint):
+class Workers(Endpoint):
     def list(self, *, conversation_id: int, **options: Any) -> ApiResponse:
         return self._list(self._path, {**options, "conversationId": conversation_id})
 

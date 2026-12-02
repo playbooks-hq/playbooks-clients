@@ -50,8 +50,8 @@ export const textOption = (value: any, flag: string) => {
 };
 
 export const templateKindOption = (value: any) => {
-	const kind = (['project', 'agent', 'chat', 'workflow', 'workspace'] as const).find(kind => kind === value);
-	if (!kind) throw new CliError(422, 'Allowed --kind values: project, agent, chat, workflow, workspace.');
+	const kind = (['project', 'agent', 'chat', 'workspace'] as const).find(kind => kind === value);
+	if (!kind) throw new CliError(422, 'Allowed --kind values: project, agent, chat, workspace.');
 	return kind;
 };
 

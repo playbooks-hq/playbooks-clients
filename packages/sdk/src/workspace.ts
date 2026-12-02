@@ -11,7 +11,6 @@ import { action, get, identifier, listing, record, Resource } from 'src/resource
 import type { SiteData } from 'src/sites.js';
 import { Sites } from 'src/sites.js';
 import { Sources } from 'src/sources.js';
-import { Subagents } from 'src/subagents.js';
 import type { Transport } from 'src/transport.js';
 import type {
 	BudgetUpdate,
@@ -46,7 +45,7 @@ import type {
 	WorkspaceData,
 	WorkspaceUpdate,
 } from 'src/types.js';
-import { Workflows } from 'src/workflows.js';
+import { Workers } from 'src/workers.js';
 
 export interface Workspace extends Readonly<WorkspaceData> {
 	readonly uuid: string;
@@ -74,9 +73,6 @@ export class Workspace extends Resource<WorkspaceData> {
 	}
 	get projects() {
 		return new Projects(this.#transport);
-	}
-	get workflows() {
-		return new Workflows(this.#transport);
 	}
 	get sites() {
 		return new Sites(this.#transport);
@@ -303,7 +299,7 @@ export const chats = (transport: Transport) => {
 	const path = '/chats';
 	const fetchChat = (id: Identifier) => get<ChatData>(transport, `${path}/${identifier(id)}`);
 	return {
-		subagents: (id: Identifier) => new Subagents(transport, `${path}/${identifier(id)}/subagents`),
+		workers: (id: Identifier) => new Workers(transport, `${path}/${identifier(id)}/workers`),
 		sites: (id: Identifier) => listing<SiteData>(transport, `${path}/${identifier(id)}/sites`),
 		list: (
 			options?: ListOptions & { archived?: boolean; tab?: 'all' | 'owner' | 'collaborator' | 'pinned' | 'archive' },

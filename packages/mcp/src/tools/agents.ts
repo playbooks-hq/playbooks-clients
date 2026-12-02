@@ -4,8 +4,8 @@ import { z } from 'zod';
 export const agentTools: ToolDefinition[] = [
 	...['list', 'get', 'create', 'update', 'delete', 'tasks', 'cancel-task'].map(
 		(operation): ToolDefinition => ({
-			command: `subagent ${operation}`,
-			description: `${operation} conversation-owned Sub-agents for a Chat, Agent, or Project. Create requires parent conversationId.`,
+			command: `worker ${operation}`,
+			description: `${operation} conversation-owned Workers for a Chat, Agent, or Project. Create requires parent conversationId.`,
 			toolset: 'workspace',
 			readOnly: ['list', 'get', 'tasks'].includes(operation),
 			destructive: operation === 'delete',
@@ -15,7 +15,7 @@ export const agentTools: ToolDefinition[] = [
 				owner: { flag: 'owner', description: 'Owner UUID.', required: true },
 				conversation: { flag: 'conversation', description: 'Parent conversation numeric ID.', required: true },
 				...(!['list', 'create'].includes(operation)
-					? { subagent: { flag: 'subagent', description: 'Sub-agent UUID.', required: true } }
+					? { worker: { flag: 'worker', description: 'Worker UUID.', required: true } }
 					: {}),
 				...(operation === 'cancel-task'
 					? { task: { flag: 'task', description: 'Task identifier from the task list.', required: true } }

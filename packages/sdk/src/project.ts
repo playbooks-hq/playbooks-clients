@@ -8,7 +8,6 @@ import { ProjectTests } from 'src/project-tests.js';
 import { action, get, identifier, listing, record, Resource, succeeded } from 'src/resource.js';
 import type { SiteData } from 'src/sites.js';
 import { Sources } from 'src/sources.js';
-import { Subagents } from 'src/subagents.js';
 import type { Transport } from 'src/transport.js';
 import type { ProjectAgentCreate } from 'src/types.js';
 import type { ApiResponse, LogData, LogOptions, RecordData } from 'src/types.js';
@@ -31,6 +30,7 @@ import type {
 	SettingsInput,
 	SourceInput,
 } from 'src/types.js';
+import { Workers } from 'src/workers.js';
 
 export interface Project extends Readonly<ProjectData> {
 	readonly uuid: string;
@@ -136,8 +136,8 @@ export class Project extends Resource<ProjectData> {
 				action(this.#transport, `${this.#path}/collaborators/${identifier(id)}`, 'PUT', input),
 		};
 	}
-	get subagents() {
-		return new Subagents(this.#transport, `${this.#path}/subagents`);
+	get workers() {
+		return new Workers(this.#transport, `${this.#path}/workers`);
 	}
 	get agents() {
 		const collection = new Collection<ProjectAgentData, ProjectAgentUpdate, ProjectAgentCreate>(

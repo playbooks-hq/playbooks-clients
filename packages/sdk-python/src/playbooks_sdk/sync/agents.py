@@ -8,14 +8,14 @@ from playbooks_sdk.resource import ApiResponse, Data, Identifier, Resource, iden
 from playbooks_sdk.sync.content import Sources
 from playbooks_sdk.sync.core import Endpoint, Listing
 from playbooks_sdk.sync.operators import ConversationPlans
-from playbooks_sdk.sync.subagents import Subagents
+from playbooks_sdk.sync.workers import Workers
 from playbooks_sdk.transport import Transport
 
 
 class AgentReference:
     @property
-    def subagents(self) -> Subagents:
-        return Subagents(self._transport, f"{self._path}/subagents")
+    def workers(self) -> Workers:
+        return Workers(self._transport, f"{self._path}/workers")
 
     """Operations for a known Agent identifier without a metadata snapshot."""
 

@@ -249,3 +249,62 @@ test("Agent Utility keeps conversation scope and pagination without invoking wor
   assert.equal(requests[1].url.searchParams.get("page"), "1");
   assert.equal(requests[1].url.searchParams.get("search"), "Brief");
 });
+
+test("Worker operations retain exact Workspace and conversation scope", async (t) => {
+  const calls: Array<{
+    path: string;
+    method: string;
+    query: string | null;
+    body: unknown;
+  }> = [];
+  t.mock.method(globalThis, "fetch", async (url: URL, options: RequestInit) => {
+    const target = new URL(url);
+    assert.equal(
+      new Headers(options.headers).get("workspace"),
+      "workspace-one",
+    );
+    const method = options.method || "GET";
+    calls.push({
+      path: target.pathname,
+      method,
+      query: target.searchParams.get("conversationId"),
+      body: options.body ? JSON.parse(String(options.body)) : null,
+    });
+    return Response.json({
+      data: method === "GET" ? [] : { uuid: "worker-one" },
+    });
+  });
+  const workspace = new PlaybooksSDK({
+    baseUrl: "http://localhost:8000",
+    apiKey: "controlled",
+  }).workspaces.reference("workspace-one");
+  const chat = workspace.chats.workers("chat-one");
+  const agent = workspace.agents.reference("agent-one");
+  assert(!("subagents" in agent));
+  await chat.list({ conversationId: 31 });
+  await chat.create({
+    conversationId: 31,
+    idempotencyKey: "worker-key",
+    name: "Research",
+  });
+  await agent.workers.cancelTask("worker-one", "task-one", 32);
+  assert.deepEqual(calls, [
+    { path: "/chats/chat-one/workers", method: "GET", query: "31", body: null },
+    {
+      path: "/chats/chat-one/workers",
+      method: "POST",
+      query: null,
+      body: {
+        conversationId: 31,
+        idempotencyKey: "worker-key",
+        name: "Research",
+      },
+    },
+    {
+      path: "/agents/agent-one/workers/worker-one/tasks/task-one/cancel",
+      method: "POST",
+      query: null,
+      body: { conversationId: 32 },
+    },
+  ]);
+});

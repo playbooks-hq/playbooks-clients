@@ -2,7 +2,7 @@ import { action, get, identifier, listing } from 'src/resource.js';
 import type { Transport } from 'src/transport.js';
 import type { Identifier, ListOptions } from 'src/types.js';
 
-export interface SubagentConfiguration {
+export interface WorkerConfiguration {
 	name?: string;
 	description?: string;
 	instructions?: string;
@@ -16,19 +16,19 @@ export interface SubagentConfiguration {
 		externals: { assignmentId: number; operations: string[] }[];
 	};
 }
-export type SubagentCreate = SubagentConfiguration & {
+export type WorkerCreate = WorkerConfiguration & {
 	name: string;
 	idempotencyKey: string;
 	conversationId: number;
 };
-export type SubagentUpdate = SubagentConfiguration & {
+export type WorkerUpdate = WorkerConfiguration & {
 	conversationId: number;
 	revision: number;
 	action: 'configure' | 'enable' | 'disable' | 'archive' | 'restore';
 };
 
 /** Retained child definitions; ownership is fixed by the collection endpoint. */
-export class Subagents {
+export class Workers {
 	constructor(
 		private transport: Transport,
 		private path: string,
@@ -39,10 +39,10 @@ export class Subagents {
 	get(id: Identifier, conversationId: number) {
 		return get(this.transport, `${this.path}/${identifier(id)}`, { conversationId });
 	}
-	create(input: SubagentCreate) {
+	create(input: WorkerCreate) {
 		return action(this.transport, this.path, 'POST', input);
 	}
-	update(id: Identifier, input: SubagentUpdate) {
+	update(id: Identifier, input: WorkerUpdate) {
 		return action(this.transport, `${this.path}/${identifier(id)}`, 'PUT', input);
 	}
 	delete(id: Identifier, revision: number, conversationId: number) {

@@ -21,7 +21,7 @@ from playbooks_sdk.sync.core import (
 )
 from playbooks_sdk.sync.files import Files
 from playbooks_sdk.sync.operators import ProjectConversations, Runs
-from playbooks_sdk.sync.subagents import Subagents
+from playbooks_sdk.sync.workers import Workers
 from playbooks_sdk.transport import Transport
 
 
@@ -180,8 +180,8 @@ class Project(Resource):
         return Artifacts(self._transport, f"{self._path}/artifacts")
 
     @property
-    def subagents(self) -> Subagents:
-        return Subagents(self._transport, f"{self._path}/subagents")
+    def workers(self) -> Workers:
+        return Workers(self._transport, f"{self._path}/workers")
 
     _transport: Transport
     _path: str

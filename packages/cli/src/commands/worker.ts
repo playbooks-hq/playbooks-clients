@@ -3,7 +3,7 @@ import { workspaceReferenceContext } from 'src/services/command-context';
 import { identifier, input, integerOption, listParams } from 'src/utils/cli-input';
 import { sdkEnvelope, sdkList } from 'src/utils/sdk-output';
 
-export const subagentOperation = (operation: string) => async (options: any) => {
+export const workerOperation = (operation: string) => async (options: any) => {
 	const { workspaceReference } = await workspaceReferenceContext(options);
 	const owner = identifier(options.owner, '--owner');
 	if (!['chat', 'agent', 'project'].includes(options.kind))
@@ -11,10 +11,10 @@ export const subagentOperation = (operation: string) => async (options: any) => 
 	const conversationId = integerOption(options.conversation, 'conversation', 1);
 	const collection =
 		options.kind === 'chat'
-			? workspaceReference.chats.subagents(owner)
+			? workspaceReference.chats.workers(owner)
 			: options.kind === 'agent'
-				? workspaceReference.agents.reference(owner).subagents
-				: (await workspaceReference.projects.get(owner)).subagents;
+				? workspaceReference.agents.reference(owner).workers
+				: (await workspaceReference.projects.get(owner)).workers;
 	if (operation === 'list') return sdkList(await collection.list({ ...listParams(options), conversationId }));
 	if (operation === 'create') {
 		const data = await input(options, [
@@ -30,11 +30,11 @@ export const subagentOperation = (operation: string) => async (options: any) => 
 			'agentScope',
 		]);
 		if (data.conversationId !== undefined && integerOption(data.conversationId, 'conversationId', 1) !== conversationId)
-			throw new CliError(422, 'Sub-agent conversationId must match --conversation.');
+			throw new CliError(422, 'Worker conversationId must match --conversation.');
 		data.conversationId = conversationId;
 		return sdkEnvelope(await collection.create(data));
 	}
-	const id = identifier(options.subagent, '--subagent');
+	const id = identifier(options.worker, '--worker');
 	if (operation === 'cancel-task')
 		return sdkEnvelope(await collection.cancelTask(id, identifier(options.task, '--task'), conversationId));
 	if (operation === 'get') return sdkEnvelope(await collection.get(id, conversationId));
@@ -53,11 +53,11 @@ export const subagentOperation = (operation: string) => async (options: any) => 
 			'agentScope',
 		]);
 		if (data.conversationId !== undefined && integerOption(data.conversationId, 'conversationId', 1) !== conversationId)
-			throw new CliError(422, 'Sub-agent conversationId must match --conversation.');
+			throw new CliError(422, 'Worker conversationId must match --conversation.');
 		data.conversationId = conversationId;
 		return sdkEnvelope(await collection.update(id, data));
 	}
-	if (!options.yes) throw new CliError(422, 'Review the Sub-agent and its revision, then confirm deletion with --yes.');
+	if (!options.yes) throw new CliError(422, 'Review the Worker and its revision, then confirm deletion with --yes.');
 	const data = await input(options, ['revision']);
 	return sdkEnvelope(await collection.delete(id, data.revision, conversationId));
 };

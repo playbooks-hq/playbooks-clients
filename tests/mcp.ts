@@ -5,6 +5,26 @@ import { MCP } from "./support/processes.js";
 
 export async function mcpChecks(state: Json, config: string, mcp: MCP) {
   const tools = (await mcp.request("tools/list")).tools;
+  const cancelWorker = tools.find(
+    (tool: Json) => tool.name === "playbooks_worker_cancel-task",
+  );
+  assert(cancelWorker);
+  assert(cancelWorker.inputSchema.required.includes("conversation"));
+  assert(cancelWorker.inputSchema.required.includes("worker"));
+  assert(cancelWorker.inputSchema.required.includes("task"));
+  assert(
+    !tools.some((tool: Json) => tool.name.startsWith("playbooks_subagent_")),
+  );
+  assert(
+    !tools.some((tool: Json) =>
+      /^playbooks_workspace_workflows?(?:_|$)/u.test(tool.name),
+    ),
+  );
+  assert(
+    tools.some(
+      (tool: Json) => tool.name === "playbooks_workspace_chat-schedules",
+    ),
+  );
   assert(tools.some((tool: Json) => tool.name === "playbooks_project"));
   assert(
     tools.some((tool: Json) => tool.name === "playbooks_workspace_templates"),

@@ -271,7 +271,7 @@ export interface ActionReceipt extends RecordData {
 	status?: string;
 }
 
-export type TemplateKind = 'agent' | 'chat' | 'project' | 'workflow' | 'workspace';
+export type TemplateKind = 'agent' | 'chat' | 'project' | 'workspace';
 
 export interface TemplateSetupRequirement {
 	targetKey?: string;
@@ -322,13 +322,12 @@ export interface TemplatePackageSummary {
 	connectors?: TemplatePackageItem[];
 	mcps?: TemplatePackageItem[];
 	scheduleInventory?: TemplatePackageItem[];
-	subagentInventory?: TemplatePackageItem[];
+	workerInventory?: TemplatePackageItem[];
 	setupRequirements?: TemplateSetupRequirement[];
 	agents?: number;
 	chats?: number;
 	projects?: number;
-	workflows?: number;
-	subagents?: number;
+	workers?: number;
 	schedules?: number;
 	conversations?: number;
 	excluded?: string[];
@@ -671,7 +670,7 @@ export interface MessageResponseInput {
 }
 
 /** Conversation-attributed work; reads and activity in other conversations are excluded. */
-export type ConversationUtilityKind = 'files' | 'artifacts' | 'sources' | 'subagents' | 'plans';
+export type ConversationUtilityKind = 'files' | 'artifacts' | 'sources' | 'workers' | 'plans';
 export interface ConversationUtilityListOptions extends ListOptions {
 	kind: ConversationUtilityKind;
 	search?: string;

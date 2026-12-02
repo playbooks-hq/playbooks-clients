@@ -18,6 +18,8 @@ export async function projectTestChecks(project: Project) {
 }
 
 export async function sdkChecks(workspace: Workspace, project: Project) {
+  assert(!("workflows" in workspace));
+  assert(workspace.chats && workspace.projects);
   await projectTestChecks(project);
   const snapshot = project.toJSON();
   assert.equal(await project.update({ name: `${project.name} SDK` }), project);

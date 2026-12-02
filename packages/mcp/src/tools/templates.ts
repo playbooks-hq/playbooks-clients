@@ -251,7 +251,7 @@ export const templatesTools: ToolDefinition[] = [
 				flag: 'category',
 				description: 'Category identifier from categories.',
 			},
-			kind: { flag: 'kind', description: 'Template kind: project, agent, chat, workflow, or workspace.' },
+			kind: { flag: 'kind', description: 'Template kind: project, agent, chat, or workspace.' },
 		},
 	},
 	{

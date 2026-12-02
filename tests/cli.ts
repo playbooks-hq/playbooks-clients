@@ -10,7 +10,25 @@ export async function cliChecks(state: Json, config: string) {
     "--project",
     state.projectUuid,
   ];
-  assert.equal((await cli(config, ["--help"])).code, 0);
+  const help = await cli(config, ["--help"]);
+  assert.equal(help.code, 0);
+  assert.doesNotMatch(help.stdout, /^\s*workspace workflows?(?:\s|$)/mu);
+  assert.match(help.stdout, /^\s*workspace chat-schedules(?:\s|$)/mu);
+  assert.match(help.stdout, /^\s*worker cancel-task(?:\s|$)/mu);
+  assert.doesNotMatch(help.stdout, /^\s*subagent(?:\s|$)/mu);
+  const workerHelp = await cli(config, ["worker", "cancel-task", "--help"]);
+  assert.equal(workerHelp.code, 0);
+  for (const flag of ["--conversation", "--worker", "--task"]) {
+    assert(workerHelp.stdout.includes(flag));
+  }
+  const retired = await cli(config, [
+    "workspace",
+    "workflow",
+    "create",
+    "--help",
+  ]);
+  assert.notEqual(retired.code, 0);
+  assert.match(retired.stderr || retired.stdout, /Invalid command/u);
   assert.equal((await cli(config, ["--version"])).code, 0);
   const get = await cli(config, ["project", ...scope]);
   assert.equal(get.code, 0);

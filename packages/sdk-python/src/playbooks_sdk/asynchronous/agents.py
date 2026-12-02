@@ -6,7 +6,7 @@ from playbooks_sdk.agent_types import AgentCreateInput
 from playbooks_sdk.asynchronous.content import Sources
 from playbooks_sdk.asynchronous.core import Endpoint, Listing
 from playbooks_sdk.asynchronous.operators import ConversationPlans
-from playbooks_sdk.asynchronous.subagents import Subagents
+from playbooks_sdk.asynchronous.workers import Workers
 from playbooks_sdk.error import PlaybooksError
 from playbooks_sdk.resource import ApiResponse, Data, Identifier, Resource, identifier
 from playbooks_sdk.transport import AsyncTransport as Transport
@@ -14,8 +14,8 @@ from playbooks_sdk.transport import AsyncTransport as Transport
 
 class AgentReference:
     @property
-    def subagents(self) -> Subagents:
-        return Subagents(self._transport, f"{self._path}/subagents")
+    def workers(self) -> Workers:
+        return Workers(self._transport, f"{self._path}/workers")
 
     """Operations for a known Agent identifier without a metadata snapshot."""
 

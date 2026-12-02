@@ -18,10 +18,9 @@ import {
 } from 'src/commands';
 import { artifactOperation, contentOwners, sourceOperation } from 'src/commands/content';
 import { resourceAccess, sharedResources } from 'src/commands/resource-access';
-import { subagentOperation } from 'src/commands/subagent';
+import { workerOperation } from 'src/commands/worker';
 import { readChatConversation } from 'src/commands/workspace/chats';
 import { templateLifecycle } from 'src/commands/workspace/templates/lifecycle';
-import { createWorkflowDraft, getWorkflow, listWorkflows, updateWorkflowDraft } from 'src/commands/workspace/workflows';
 import { CliError } from 'src/services/cli-client';
 import { run } from 'src/utils/cli-command';
 import { reportError } from 'src/utils/cli-output';
@@ -693,18 +692,18 @@ cli
 
 for (const operation of ['list', 'get', 'create', 'update', 'delete', 'tasks', 'cancel-task']) {
 	cli
-		.command(`subagent ${operation}`)
-		.describe(`${operation} conversation-owned Sub-agents for a Chat, Agent, or Project.`)
+		.command(`worker ${operation}`)
+		.describe(`${operation} conversation-owned Workers for a Chat, Agent, or Project.`)
 		.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 		.option('--kind', 'Owner kind: chat, agent, or project.')
 		.option('--owner', 'Owner UUID.')
 		.option('--conversation', 'Parent conversation numeric ID.')
-		.option('--subagent', 'Sub-agent UUID.')
+		.option('--worker', 'Worker UUID.')
 		.option('--task', 'Task identifier returned by the task list.')
 		.option('--data', 'JSON object or - for stdin.')
 		.option('--page', 'Page number.')
 		.option('--yes', 'Confirm reviewed deletion.')
-		.action(run(subagentOperation(operation)));
+		.action(run(workerOperation(operation)));
 }
 
 // Independent production Sites
@@ -1052,7 +1051,7 @@ cli
 	.option('--workspace', 'Workspace UUID for Following; defaults to the selected Workspace.')
 	.option('--include', 'Comma-separated relations: categories, license, stats.')
 	.option('--category', 'One active category UUID from the returned facets.')
-	.option('--kind', 'Template kind: all, project, agent, chat, workflow, or workspace.')
+	.option('--kind', 'Template kind: all, project, agent, chat, or workspace.')
 	.example('templates --kind project --view discover')
 	.example('templates --kind agent')
 	.example('templates --kind chat')
@@ -1254,22 +1253,6 @@ for (const operation of ['get', 'create', 'revise'] as const) {
 	command.action(run(options => workspace.conversationPlans(options, operation)));
 }
 
-for (const [name, description, handler] of [
-	['workflows', 'List accessible Workflow drafts.', listWorkflows],
-	['workflow', 'Read a Workflow draft and revision.', getWorkflow],
-	['workflow create', 'Save a private Workflow draft for canvas review.', createWorkflowDraft],
-	['workflow update', 'Edit a private inactive Workflow using its reviewed revision.', updateWorkflowDraft],
-] as const) {
-	const command = cli
-		.command(`workspace ${name}`)
-		.describe(description)
-		.option('--workspace', 'Owning Workspace UUID; defaults to saved workspace.');
-	if (handler === getWorkflow || handler === updateWorkflowDraft) command.option('--workflow', 'Workflow UUID.');
-	if (handler === createWorkflowDraft || handler === updateWorkflowDraft)
-		command.option('--data', 'Reviewed JSON draft, or - for stdin.');
-	command.action(run(handler));
-}
-
 cli
 	.command('workspace chat-schedules')
 	.describe('List Chat scheduled messages.')
@@ -1369,7 +1352,7 @@ cli
 	.option('--sort', 'Sort field:asc|desc; fields: id, name, createdAt, updatedAt.')
 	.option('--include', 'Comma-separated relations: categories, license, stats.')
 	.option('--category', 'Category identifier from categories.')
-	.option('--kind', 'Template kind: project, agent, chat, workflow, or workspace.')
+	.option('--kind', 'Template kind: project, agent, chat, or workspace.')
 	.example('workspace templates --category business --kind project')
 	.example('workspace templates --kind agent')
 	.example('workspace templates --kind chat')

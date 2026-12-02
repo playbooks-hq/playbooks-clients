@@ -58,8 +58,8 @@ export { ProjectTests } from 'src/project-tests.js';
 export { FileSystem, ConversationPlans } from 'src/file-system.js';
 export type { FileSystemFile, FileSystemTree, PlanDocument } from 'src/file-system.js';
 
-export { Subagents } from 'src/subagents.js';
-export type { SubagentConfiguration, SubagentCreate, SubagentUpdate } from 'src/subagents.js';
+export { Workers } from 'src/workers.js';
+export type { WorkerConfiguration, WorkerCreate, WorkerUpdate } from 'src/workers.js';
 
 export { ResourceSharing } from 'src/resource-sharing.js';
 
@@ -67,6 +67,3 @@ export { CustomerArtifacts } from 'src/customer-artifacts.js';
 export type * from 'src/customer-artifacts.js';
 export { Sources } from 'src/sources.js';
 export type * from 'src/sources.js';
-
-export { Workflows } from 'src/workflows.js';
-export type * from 'src/workflows.js';

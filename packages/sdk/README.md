@@ -77,7 +77,7 @@ The Agent Sandbox summary is `agent.sandbox.get()`. With Agent resources-managem
 
 Using ordinary authorized user API credentials, `project.agentAccess` and `site.agentAccess` expose `get`, `update({ enabled })`, and `rotate`. Revocation takes effect immediately; replacement runtime variables require a Sandbox restart or normal Site release update. These operations do not redeploy production. Keep credentials on the backend and out of logs and prompts.
 
-## Project subagent and Test execution
+## Project worker and Test execution
 
 Select a child using its parent Project UUID and exactly one relationship UUID:
 

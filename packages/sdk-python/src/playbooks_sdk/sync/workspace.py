@@ -25,7 +25,7 @@ from playbooks_sdk.sync.operators import (
 from playbooks_sdk.sync.project import Projects
 from playbooks_sdk.sync.resource_sharing import ResourceSharing
 from playbooks_sdk.sync.sites import Sites
-from playbooks_sdk.sync.subagents import Subagents
+from playbooks_sdk.sync.workers import Workers
 from playbooks_sdk.transport import Transport
 
 
@@ -66,8 +66,8 @@ class Chats(Listing):
     def import_template_resources(self, id: Identifier, data: Data) -> Any:
         return self._action(f"{self._path}/{identifier(id)}/template-setup/import", "POST", data)
 
-    def subagents(self, id: Identifier) -> Subagents:
-        return Subagents(self._transport, f"{self._path}/{identifier(id)}/subagents")
+    def workers(self, id: Identifier) -> Workers:
+        return Workers(self._transport, f"{self._path}/{identifier(id)}/workers")
 
     def sites(self, id: Identifier) -> Listing:
         return Listing(self._transport, f"{self._path}/{identifier(id)}/sites")

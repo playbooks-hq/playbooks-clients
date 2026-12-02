@@ -7,7 +7,6 @@ import type { SiteData } from 'src/sites.js';
 import type { SourceCopyInput, SourceSelection } from 'src/sources.js';
 import { Sources } from 'src/sources.js';
 import { readEvents } from 'src/sse.js';
-import { Subagents } from 'src/subagents.js';
 import type { Transport } from 'src/transport.js';
 import type {
 	ConversationUtilityListOptions,
@@ -19,6 +18,7 @@ import type {
 	RecordData,
 	StreamOptions,
 } from 'src/types.js';
+import { Workers } from 'src/workers.js';
 
 export interface AgentSourceSelection extends SourceSelection {
 	activityConversationId?: string;
@@ -547,8 +547,8 @@ export class AgentReference {
 				action(this.transport, `${this.path}/external-assignments/${identifier(id)}`, 'DELETE', { revision }),
 		};
 	}
-	get subagents() {
-		return new Subagents(this.transport, `${this.path}/subagents`);
+	get workers() {
+		return new Workers(this.transport, `${this.path}/workers`);
 	}
 	get fileSystem() {
 		return {

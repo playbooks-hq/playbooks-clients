@@ -136,7 +136,7 @@ async with project.runs.stream(789, timeout=90) as events:
         print(event["event"], event["data"])
 ```
 
-These are sync and async alternatives; use resources from the matching client and supply actual returned IDs. Schedules may record an origin conversation for provenance and start a fresh conversation per occurrence. Sub-agent operations remain conversation-owned. Project messages are Sandbox-scoped and require a selected branch. Workspace conversations expose `conversation.messages` directly.
+These are sync and async alternatives; use resources from the matching client and supply actual returned IDs. Schedules may record an origin conversation for provenance and start a fresh conversation per occurrence. Worker operations remain conversation-owned. Project messages are Sandbox-scoped and require a selected branch. Workspace conversations expose `conversation.messages` directly.
 
 Streams yield parsed Server events, including waiting, failure, cancellation, and completion. A closed stream does not establish successful execution. Leaving the stream context or canceling an async task closes observation without canceling accepted remote work. `timeout` is the HTTP stream inactivity timeout in seconds; `None` disables it. The optional synchronous `on_activity` callback runs when a connection opens or bytes arrive.
 
@@ -210,7 +210,7 @@ The Agent Sandbox summary is `agent.sandbox()`. With Agent resources-management 
 
 With authorized user API credentials, Project and Site methods `agent_access`, `update_agent_access(enabled=...)`, and `rotate_agent_access` manage runtime access. Revocation is immediate; replacement environment variables require a Sandbox restart or normal Site release update. Keep credentials on the backend. Test environments do not inherit development or production grants.
 
-## Project subagents and Tests
+## Project workers and Tests
 
 Select an Agent with `workspace.projects.get("PARENT_UUID", agent_id="AGENT_UUID")`, or a Test with `test_id="TEST_ENVIRONMENT_UUID"`. The options are mutually exclusive. Both sync and async clients retain child scope for subsequent settings, resources, conversations, run controls, usage, and budget operations. Unsupported capabilities never fall back to parent execution.
 
