@@ -85,7 +85,6 @@ export interface ProjectData {
 
 export interface ProjectGetOptions {
 	include?: string;
-	agentId?: Identifier;
 	testId?: Identifier;
 }
 
@@ -271,7 +270,7 @@ export interface ActionReceipt extends RecordData {
 	status?: string;
 }
 
-export type TemplateKind = 'agent' | 'chat' | 'project' | 'workspace';
+export type TemplateKind = 'chat' | 'project' | 'workspace';
 
 export interface TemplateSetupRequirement {
 	targetKey?: string;
@@ -579,15 +578,35 @@ export interface LogData extends RecordData {
 	message?: string;
 	timestamp?: string;
 }
-export interface ProjectAgentCreate {
-	name: string;
-	description?: string;
-	thumbnail?: string;
-	creationKey?: string;
+export interface ManagedAgentConfiguration {
+	instructions?: string;
+	modelId?: number | null;
+	enabledTools?: string[];
+	permissions?: 'autonomous' | 'critical' | 'all';
 }
-export interface ProjectAgentUpdate {
-	status: string;
-	revision: string | number;
+export interface ProjectAgentMcpApproval {
+	source: string;
+	revision: string;
+	operations: string[];
+}
+export interface ManagedAgentDefinitionInput {
+	name?: string;
+	description?: string;
+	configuration?: ManagedAgentConfiguration;
+	resources?: Partial<Record<'files' | 'designs' | 'skills' | 'mcps', string[]>> & {
+		mcpApprovals?: ProjectAgentMcpApproval[];
+	};
+	bindingRequirements?: string[];
+	bindings?: Array<{ capability: string; connectorId: number }>;
+	enabled?: boolean;
+}
+export interface ProjectAgentCreate extends ManagedAgentDefinitionInput {
+	name: string;
+	idempotencyKey: string;
+	configuration: ManagedAgentConfiguration;
+}
+export interface ProjectAgentUpdate extends ManagedAgentDefinitionInput {
+	expectedRevision: number;
 }
 
 export interface InboxListOptions {
@@ -678,7 +697,7 @@ export interface ConversationUtilityListOptions extends ListOptions {
 }
 
 export interface SharedResourceListOptions {
-	type?: 'all' | 'chats' | 'agents' | 'projects';
+	type?: 'all' | 'chats' | 'projects';
 	q?: string;
 	workspaceUuid?: string;
 	limit?: number;
@@ -686,7 +705,7 @@ export interface SharedResourceListOptions {
 }
 
 export interface SharedResourceData {
-	type: 'chat' | 'agent' | 'project';
+	type: 'chat' | 'project';
 	uuid: string;
 	name: string;
 	workspace: { uuid: string; name: string };

@@ -1,19 +1,109 @@
 import type { ToolDefinition } from 'src/tools/definition.js';
-import { z } from 'zod';
 
 export const agentTools: ToolDefinition[] = [
+	...(['settings', 'settings list', 'settings update', 'connection-options', 'mcp-bindings'] as const).map(
+		(operation): ToolDefinition => ({
+			command: 'site agent ' + operation,
+			description:
+				operation === 'settings update'
+					? 'Change the exact Site Agent settings using the current settings revision. Draft MCP mappings also require the Project source revision.'
+					: 'Read the exact Site Agent ' + operation + '.',
+			toolset: 'workspace',
+			readOnly: operation !== 'settings update',
+			destructive: false,
+			options: {
+				workspace: { flag: 'workspace', description: 'Explicit Workspace UUID.', required: true },
+				site: { flag: 'site', description: 'Exact Site UUID.', required: true },
+				...(operation === 'settings list'
+					? {}
+					: {
+							agent: { flag: 'agent', description: 'Exact managed Agent UUID.', required: true },
+						}),
+				...(['settings list', 'mcp-bindings'].includes(operation)
+					? {
+							preparation: { flag: 'preparation', description: 'Use draft for unreleased source preparation.' },
+						}
+					: {}),
+				...(operation === 'settings update'
+					? {
+							confirm: { flag: 'yes', kind: 'boolean' as const, description: 'Confirm the reviewed settings.' },
+						}
+					: {}),
+			},
+			...(operation === 'settings update'
+				? {
+						dataFields: [
+							'expectedRevision',
+							'enabled',
+							'bindings',
+							'mcpBindings',
+							'preparation',
+							'expectedSourceRevision',
+						],
+					}
+				: {}),
+		}),
+	),
+
+	...(['project', 'site'] as const).flatMap(kind =>
+		(['list', 'create', 'get', 'messages', 'send', 'result', 'cancel', 'retry'] as const).map(
+			(operation): ToolDefinition => {
+				const confirmed = ['send', 'cancel', 'retry'].includes(operation);
+				const dataFields =
+					operation === 'create'
+						? ['title', 'idempotencyKey']
+						: operation === 'send'
+							? ['text', 'idempotencyKey']
+							: undefined;
+				return {
+					command: `${kind} agent conversation ${operation}`,
+					description: `${operation} a managed Agent builder conversation scoped to the selected ${kind}.`,
+					toolset: kind === 'project' ? 'project' : 'workspace',
+					readOnly: ['list', 'get', 'messages', 'result'].includes(operation),
+					destructive: operation === 'cancel',
+					options: {
+						workspace: { flag: 'workspace', description: 'Explicit Workspace UUID.', required: true },
+						[kind]: { flag: kind, description: 'Exact environment UUID.', required: true },
+						agent: { flag: 'agent', description: 'Managed Agent UUID.', required: true },
+						...(['get', 'messages', 'send', 'cancel', 'retry'].includes(operation)
+							? { conversation: { flag: 'conversation', description: 'Scoped conversation UUID.', required: true } }
+							: {}),
+						...(['result', 'cancel', 'retry'].includes(operation)
+							? { execution: { flag: 'execution', description: 'Run identifier.', required: true } }
+							: {}),
+						...(confirmed
+							? {
+									confirm: {
+										flag: 'yes',
+										kind: 'boolean' as const,
+										description: 'Confirm the exact authorized operation.',
+									},
+								}
+							: {}),
+					},
+					...(dataFields ? { dataFields } : {}),
+				};
+			},
+		),
+	),
+
 	...['list', 'get', 'create', 'update', 'delete', 'tasks', 'cancel-task'].map(
 		(operation): ToolDefinition => ({
 			command: `worker ${operation}`,
-			description: `${operation} conversation-owned Workers for a Chat, Agent, or Project. Create requires parent conversationId.`,
+			description: `${operation} conversation-owned Workers for a Chat, Project or scoped managed Agent builder.`,
 			toolset: 'workspace',
 			readOnly: ['list', 'get', 'tasks'].includes(operation),
 			destructive: operation === 'delete',
 			options: {
 				workspace: { flag: 'workspace', description: 'Explicit Workspace UUID.', required: true },
-				kind: { flag: 'kind', description: 'Owner kind: chat, agent, or project.', required: true },
-				owner: { flag: 'owner', description: 'Owner UUID.', required: true },
-				conversation: { flag: 'conversation', description: 'Parent conversation numeric ID.', required: true },
+				kind: { flag: 'kind', description: 'Owner kind: chat, project, project-agent, or site-agent.', required: true },
+				owner: { flag: 'owner', description: 'Owner or environment UUID.', required: true },
+				agent: { flag: 'agent', description: 'Managed Agent UUID for a Project or Site builder.' },
+				conversation: {
+					flag: 'conversation',
+					description: 'Builder conversation UUID or Chat/Project conversation numeric ID.',
+					required: true,
+				},
 				...(!['list', 'create'].includes(operation)
 					? { worker: { flag: 'worker', description: 'Worker UUID.', required: true } }
 					: {}),
@@ -46,7 +136,7 @@ export const agentTools: ToolDefinition[] = [
 	),
 	{
 		command: 'project agent-access',
-		description: 'Inspect project runtime access to Workspace Agents. Existing Agent grants remain separate.',
+		description: 'Inspect project runtime access to managed Agents in this environment.',
 		toolset: 'workspace',
 		readOnly: true,
 		destructive: false,
@@ -57,7 +147,7 @@ export const agentTools: ToolDefinition[] = [
 	},
 	{
 		command: 'project agent-access update',
-		description: 'Update project runtime access to Workspace Agents. Existing Agent grants remain separate.',
+		description: 'Update project runtime access to managed Agents in this environment.',
 		toolset: 'workspace',
 		readOnly: false,
 		destructive: true,
@@ -69,7 +159,7 @@ export const agentTools: ToolDefinition[] = [
 	},
 	{
 		command: 'project agent-access rotate',
-		description: 'Rotate project runtime access to Workspace Agents. Existing Agent grants remain separate.',
+		description: 'Rotate project runtime access to managed Agents in this environment.',
 		toolset: 'workspace',
 		readOnly: false,
 		destructive: true,
@@ -80,7 +170,7 @@ export const agentTools: ToolDefinition[] = [
 	},
 	{
 		command: 'site agent-access',
-		description: 'Inspect site runtime access to Workspace Agents. Existing Agent grants remain separate.',
+		description: 'Inspect site runtime access to managed Agents in this environment.',
 		toolset: 'workspace',
 		readOnly: true,
 		destructive: false,
@@ -91,7 +181,7 @@ export const agentTools: ToolDefinition[] = [
 	},
 	{
 		command: 'site agent-access update',
-		description: 'Update site runtime access to Workspace Agents. Existing Agent grants remain separate.',
+		description: 'Update site runtime access to managed Agents in this environment.',
 		toolset: 'workspace',
 		readOnly: false,
 		destructive: true,
@@ -103,776 +193,13 @@ export const agentTools: ToolDefinition[] = [
 	},
 	{
 		command: 'site agent-access rotate',
-		description: 'Rotate site runtime access to Workspace Agents. Existing Agent grants remain separate.',
+		description: 'Rotate site runtime access to managed Agents in this environment.',
 		toolset: 'workspace',
 		readOnly: false,
 		destructive: true,
 		options: {
 			workspace: { flag: 'workspace', description: 'Explicit Workspace UUID.', required: true },
 			site: { flag: 'site', description: 'Site UUID.', required: true },
-		},
-	},
-	{
-		command: 'agent conversations',
-		description: 'List conversations accessible through Agent-level permissions.',
-		toolset: 'workspace',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: {
-				flag: 'workspace',
-				description: 'Explicit authorized Workspace UUID.',
-				required: true,
-			},
-			agent: {
-				flag: 'agent',
-				description: 'Agent UUID.',
-				required: true,
-			},
-		},
-	},
-	{
-		command: 'agent conversation create',
-		description: 'Create an empty conversation under an Agent without executing work.',
-		toolset: 'workspace',
-		readOnly: false,
-		destructive: false,
-		options: {
-			workspace: {
-				flag: 'workspace',
-				description: 'Explicit authorized Workspace UUID.',
-				required: true,
-			},
-			agent: {
-				flag: 'agent',
-				description: 'Agent UUID.',
-				required: true,
-			},
-		},
-		dataFields: ['title', 'idempotencyKey'],
-	},
-	{
-		command: 'agent conversation',
-		description: 'Inspect an Agent conversation.',
-		toolset: 'workspace',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: {
-				flag: 'workspace',
-				description: 'Explicit authorized Workspace UUID.',
-				required: true,
-			},
-			agent: {
-				flag: 'agent',
-				description: 'Agent UUID.',
-				required: true,
-			},
-			conversation: {
-				flag: 'conversation',
-				description: 'Conversation UUID.',
-				required: true,
-			},
-		},
-	},
-	{
-		command: 'agent conversation messages',
-		description: 'Read one Agent conversation history.',
-		toolset: 'workspace',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: {
-				flag: 'workspace',
-				description: 'Explicit authorized Workspace UUID.',
-				required: true,
-			},
-			agent: {
-				flag: 'agent',
-				description: 'Agent UUID.',
-				required: true,
-			},
-			conversation: {
-				flag: 'conversation',
-				description: 'Conversation UUID.',
-				required: true,
-			},
-			cursor: {
-				flag: 'cursor',
-				description: 'History cursor.',
-			},
-		},
-	},
-	{
-		command: 'agent conversation send',
-		description: 'Send a message and admit paid Agent execution. Admission is not completion.',
-		toolset: 'workspace',
-		readOnly: false,
-		destructive: true,
-		options: {
-			workspace: {
-				flag: 'workspace',
-				description: 'Explicit authorized Workspace UUID.',
-				required: true,
-			},
-			agent: {
-				flag: 'agent',
-				description: 'Agent UUID.',
-				required: true,
-			},
-			conversation: {
-				flag: 'conversation',
-				description: 'Conversation UUID.',
-				required: true,
-			},
-			confirm: {
-				flag: 'yes',
-				kind: 'boolean',
-				description: 'Confirm Agent execution and expected usage.',
-			},
-		},
-		dataFields: ['text', 'attachments', 'targets', 'modelId', 'mode', 'deliveryMode', 'permissions', 'idempotencyKey'],
-		dataOptional: false,
-	},
-	{
-		command: 'agent conversation message update',
-		description: 'Edit a pending queued Agent message using its current edit revision.',
-		toolset: 'workspace',
-		readOnly: false,
-		destructive: true,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-			conversation: { flag: 'conversation', description: 'Conversation UUID.', required: true },
-			message: { flag: 'message', description: 'Numeric message identifier.', kind: 'number', required: true },
-		},
-		dataFields: [
-			'text',
-			'attachments',
-			'targets',
-			'modelId',
-			'mode',
-			'deliveryMode',
-			'permissions',
-			'expectedEditRevision',
-		],
-		dataOptional: false,
-	},
-	{
-		command: 'agent conversation message delete',
-		description: 'Cancel a queued Agent message; retains message history.',
-		toolset: 'workspace',
-		readOnly: false,
-		destructive: true,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-			conversation: { flag: 'conversation', description: 'Conversation UUID.', required: true },
-			message: { flag: 'message', description: 'Numeric message identifier.', kind: 'number', required: true },
-			confirm: { flag: 'yes', kind: 'boolean', description: 'Confirm queued message cancellation.' },
-		},
-	},
-	{
-		command: 'agent externals',
-		description: 'List Agent external assignments.',
-		toolset: 'workspace',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-		},
-	},
-	{
-		command: 'agent external options',
-		description: 'List eligible external sources and operations.',
-		toolset: 'workspace',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-			kind: { flag: 'kind', description: 'connector, mcp, or browser.' },
-			query: { flag: 'query', description: 'Search by name.' },
-			page: { flag: 'page', kind: 'number', description: 'Zero-based page.' },
-			pageSize: { flag: 'page-size', kind: 'number', description: 'Page size.' },
-		},
-	},
-	{
-		command: 'agent external create',
-		description: 'Authorize specific Agent external operations.',
-		toolset: 'workspace',
-		readOnly: false,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-			confirm: { flag: 'yes', kind: 'boolean', description: 'Confirm reviewed external permissions.' },
-		},
-		dataFields: ['kind', 'sourceId', 'operations', 'allowedOrigins'],
-	},
-	{
-		command: 'agent external update',
-		description: 'Update Agent external permissions.',
-		toolset: 'workspace',
-		readOnly: false,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-			assignment: { flag: 'assignment', description: 'Assignment UUID.', required: true },
-			confirm: { flag: 'yes', kind: 'boolean', description: 'Confirm reviewed external permissions.' },
-		},
-		dataFields: ['revision', 'operations', 'allowedOrigins'],
-	},
-	{
-		command: 'agent external revoke',
-		description: 'Revoke Agent external permissions.',
-		toolset: 'workspace',
-		readOnly: false,
-		destructive: true,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-			assignment: { flag: 'assignment', description: 'Assignment UUID.', required: true },
-			confirm: { flag: 'yes', kind: 'boolean', description: 'Confirm reviewed external permissions.' },
-		},
-		dataFields: ['revision'],
-	},
-	{
-		command: 'agents',
-		description: 'List managed Agents.',
-		toolset: 'core',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			query: { flag: 'query', description: 'query filter.' },
-			status: { flag: 'status', description: 'status filter.' },
-			association: { flag: 'association', description: 'unassociated, project, or site.' },
-			page: { flag: 'page', description: 'page filter.', kind: 'number' },
-			pageSize: { flag: 'page-size', description: 'pageSize filter.', kind: 'number' },
-		},
-	},
-	{
-		command: 'agent',
-		description: 'Inspect Agent metadata and authorized configuration.',
-		toolset: 'core',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-		},
-	},
-	{
-		command: 'agent sandbox',
-		description: 'Inspect the stable Agent Sandbox identity, allocation status, and available actions.',
-		toolset: 'core',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-		},
-	},
-	{
-		command: 'agent sandbox config',
-		description: 'Inspect Agent Sandbox resources and resize status with management access.',
-		toolset: 'core',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-		},
-	},
-	{
-		command: 'agent sandbox configure',
-		description:
-			'Request Agent Sandbox resources. Read currentVersionId first and reuse the idempotency key after an uncertain response.',
-		toolset: 'core',
-		readOnly: false,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-		},
-		dataSchema: z.strictObject({
-			expectedVersionId: z.number().int().positive().nullable(),
-			resources: z.strictObject({
-				cpu: z.number().positive(),
-				memoryGiB: z.number().positive(),
-				storageGiB: z.number().positive(),
-			}),
-			idempotencyKey: z.string().min(1).max(128),
-		}),
-	},
-	{
-		command: 'agent sandbox operation',
-		description: 'Read a retained Agent Sandbox command receipt, including captured file bytes when available.',
-		toolset: 'core',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-			operation: { flag: 'operation', description: 'Command operation UUID.', required: true },
-		},
-	},
-	{
-		command: 'agent sandbox action',
-		description: 'Start, stop, reset, or remove the Agent Sandbox with an idempotency key.',
-		toolset: 'core',
-		readOnly: false,
-		destructive: true,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-			yes: { flag: 'yes', description: 'Confirm reset or removal when applicable.', kind: 'boolean' },
-		},
-		dataSchema: z.strictObject({
-			operation: z.enum(['start', 'stop', 'reset', 'remove']),
-			idempotencyKey: z.string().min(1),
-		}),
-	},
-	{
-		command: 'agent create',
-		description: 'Create a Workspace Agent with an optional organizational association.',
-		toolset: 'core',
-		readOnly: false,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-		},
-		dataFields: ['idempotencyKey', 'name', 'description', 'projectId', 'siteId', 'configuration'],
-	},
-	{
-		command: 'agent update',
-		description: 'Update Agent configuration using its revision.',
-		toolset: 'core',
-		readOnly: false,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-		},
-		dataFields: ['revision', 'name', 'description', 'configuration', 'projectId', 'siteId'],
-	},
-	{
-		command: 'agent archive',
-		description: 'Archive an Agent.',
-		toolset: 'core',
-		readOnly: false,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-		},
-		dataFields: ['revision'],
-	},
-	{
-		command: 'agent restore',
-		description: 'Restore an Agent.',
-		toolset: 'core',
-		readOnly: false,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-		},
-		dataFields: ['revision'],
-	},
-	{
-		command: 'agent delete',
-		description: 'Delete an Agent and its private state.',
-		toolset: 'core',
-		readOnly: false,
-		destructive: true,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-			confirm: { flag: 'yes', kind: 'boolean', description: 'Confirm the consequential action.' },
-		},
-		dataFields: ['revision'],
-	},
-	{
-		command: 'agent executions',
-		description: 'List Agent execution metadata.',
-		toolset: 'core',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-			page: { flag: 'page', description: 'Zero-based page.', kind: 'number' },
-			pageSize: { flag: 'page-size', description: 'Page size.', kind: 'number' },
-		},
-	},
-	{
-		command: 'agent execution',
-		description: 'Inspect an authorized Agent execution.',
-		toolset: 'core',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-			execution: { flag: 'execution', description: 'Execution identifier.', required: true },
-		},
-	},
-	{
-		command: 'agent execution tool',
-		description: 'Inspect authorized evidence for an Agent execution tool part.',
-		toolset: 'core',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-			execution: { flag: 'execution', description: 'Execution identifier.', required: true },
-			part: { flag: 'part', description: 'Exact tool part ID.', required: true },
-		},
-	},
-	{
-		command: 'agent invoke',
-		description: 'Start an authorized Agent execution.',
-		toolset: 'core',
-		readOnly: false,
-		destructive: true,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-			confirm: { flag: 'yes', kind: 'boolean', description: 'Confirm the consequential action.' },
-		},
-		dataFields: ['instruction', 'idempotencyKey'],
-	},
-	{
-		command: 'agent schedules',
-		description: 'List Agent schedules.',
-		toolset: 'core',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-			page: { flag: 'page', description: 'Zero-based page.', kind: 'number' },
-			pageSize: { flag: 'page-size', description: 'Page size.', kind: 'number' },
-		},
-	},
-	{
-		command: 'agent schedule occurrences',
-		description: 'List retained Agent schedule occurrences and linked execution status.',
-		toolset: 'core',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-			schedule: { flag: 'schedule', description: 'Schedule UUID.', required: true },
-			page: { flag: 'page', description: 'Zero-based page.', kind: 'number' },
-			pageSize: { flag: 'page-size', description: 'Page size.', kind: 'number' },
-		},
-	},
-	{
-		command: 'agent schedule create',
-		description: 'Create an Agent schedule. Each occurrence starts a fresh Agent conversation.',
-		toolset: 'core',
-		readOnly: false,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-		},
-		dataFields: [
-			'idempotencyKey',
-			'originConversationId',
-			'name',
-			'instructions',
-			'references',
-			'attachments',
-			'frequency',
-			'weekday',
-			'monthDay',
-			'time',
-			'timezone',
-		],
-	},
-	{
-		command: 'agent schedule update',
-		description: 'Update an Agent schedule by revision.',
-		toolset: 'core',
-		readOnly: false,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-			schedule: { flag: 'schedule', description: 'Schedule identifier.', required: true },
-		},
-		dataFields: [
-			'revision',
-			'name',
-			'instructions',
-			'references',
-			'attachments',
-			'frequency',
-			'weekday',
-			'monthDay',
-			'time',
-			'timezone',
-			'status',
-		],
-	},
-	{
-		command: 'agent schedule delete',
-		description: 'Delete an Agent schedule by current revision and stop future occurrences.',
-		toolset: 'core',
-		readOnly: false,
-		destructive: true,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-			schedule: { flag: 'schedule', description: 'Schedule UUID.', required: true },
-			confirm: { flag: 'yes', kind: 'boolean', description: 'Confirm schedule deletion.' },
-		},
-		dataFields: ['revision'],
-	},
-	{
-		command: 'agent usage',
-		description: 'Inspect Agent usage totals.',
-		toolset: 'core',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-		},
-	},
-	{
-		command: 'agent applications',
-		description: 'List Agent application roles.',
-		toolset: 'workspace',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-		},
-	},
-	{
-		command: 'agent application candidates',
-		description: 'List assignable Project/Site applications.',
-		toolset: 'workspace',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-			kind: { flag: 'kind', description: 'project or site.' },
-			query: { flag: 'query', description: 'Search applications.' },
-		},
-	},
-	{
-		command: 'agent applications update',
-		description: 'Replace application roles using the current Agent revision.',
-		toolset: 'workspace',
-		readOnly: false,
-		destructive: true,
-		options: {
-			workspace: { flag: 'workspace', description: 'Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-		},
-		dataFields: ['revision', 'grants'],
-	},
-	{
-		command: 'agent application remove',
-		description: 'Revoke an application role using the current Agent revision.',
-		toolset: 'workspace',
-		readOnly: false,
-		destructive: true,
-		options: {
-			workspace: { flag: 'workspace', description: 'Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent UUID.', required: true },
-			kind: { flag: 'kind', description: 'project or site.', required: true },
-			resource: { flag: 'resource', description: 'Application resource UUID.', required: true },
-		},
-		dataFields: ['revision'],
-	},
-	{
-		command: 'agent execution cancel',
-		description: 'Cancel an Agent execution.',
-		toolset: 'operator',
-		readOnly: false,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-			execution: { flag: 'execution', description: 'Execution identifier.', required: true },
-		},
-	},
-	{
-		command: 'agent budget',
-		description: 'Inspect Agent budget.',
-		toolset: 'workspace',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-		},
-	},
-	{
-		command: 'agent budget update',
-		description: 'Update Agent budget.',
-		toolset: 'workspace',
-		readOnly: false,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-		},
-		dataFields: [
-			'revision',
-			'creditBudget',
-			'budgetStopNewWork',
-			'budgetAlertThresholds',
-			'budgetRecipientMode',
-			'budgetRecipientIds',
-			'budgetEmail',
-		],
-	},
-	{
-		command: 'agent credentials',
-		description: 'List Agent credential metadata.',
-		toolset: 'workspace',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-		},
-	},
-	{
-		command: 'agent credential create',
-		description: 'Create an Agent credential.',
-		toolset: 'workspace',
-		readOnly: false,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-			confirm: { flag: 'yes', kind: 'boolean', description: 'Confirm the capability change.' },
-		},
-		dataFields: ['name', 'capabilities'],
-	},
-	{
-		command: 'agent credential revoke',
-		description: 'Revoke an Agent credential.',
-		toolset: 'workspace',
-		readOnly: false,
-		destructive: true,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-			credential: { flag: 'credential', description: 'Credential identifier.', required: true },
-			confirm: { flag: 'yes', kind: 'boolean', description: 'Confirm the capability change.' },
-		},
-	},
-	{
-		command: 'agent resources',
-		description: 'List assigned Agent resources.',
-		toolset: 'workspace',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-		},
-	},
-	{
-		command: 'agent resource options',
-		description: 'List resources currently eligible for Agent assignment.',
-		toolset: 'workspace',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-			kind: { flag: 'kind', description: 'Skill, design, or file.' },
-			query: { flag: 'query', description: 'Search by name.' },
-			page: { flag: 'page', description: 'Zero-based page.', kind: 'number' },
-			pageSize: { flag: 'page-size', description: 'Page size.', kind: 'number' },
-		},
-	},
-	{
-		command: 'agent resource put',
-		description: 'Assign an Agent resource.',
-		toolset: 'workspace',
-		readOnly: false,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-		},
-		dataFields: ['kind', 'resourceId'],
-	},
-	{
-		command: 'agent resource delete',
-		description: 'Remove an Agent resource.',
-		toolset: 'workspace',
-		readOnly: false,
-		destructive: true,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-			kind: { flag: 'kind', description: 'Kind identifier.', required: true },
-			resource: { flag: 'resource', description: 'Resource identifier.', required: true },
-		},
-	},
-	{
-		command: 'agent file-system',
-		description: 'Read authorized Agent File system.',
-		toolset: 'workspace',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-		},
-	},
-	{
-		command: 'agent file-system update',
-		description: 'Update authorized Agent File system.',
-		toolset: 'workspace',
-		readOnly: false,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-		},
-		dataFields: ['revision', 'files'],
-	},
-	{
-		command: 'agent results',
-		description: 'List historical Agent File results.',
-		toolset: 'workspace',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-		},
-	},
-	{
-		command: 'agent result',
-		description: 'Read an exact historical Agent File result.',
-		toolset: 'workspace',
-		readOnly: true,
-		destructive: false,
-		options: {
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace UUID.', required: true },
-			agent: { flag: 'agent', description: 'Agent identifier.', required: true },
-			result: { flag: 'result', description: 'File result identifier.', required: true },
 		},
 	},
 ];

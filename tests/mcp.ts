@@ -37,13 +37,13 @@ export async function mcpChecks(state: Json, config: string, mcp: MCP) {
   const scope = { workspace: state.workspaceUuid, project: state.projectUuid };
   const templates = await mcp.call("playbooks_workspace_templates", {
     workspace: state.workspaceUuid,
-    kind: "agent",
+    kind: "chat",
     pageSize: 1,
   });
   assert(!templates.isError);
   assert(
     templates.structuredContent.data.every(
-      (template: Json) => template.kind === "agent",
+      (template: Json) => template.kind === "chat",
     ),
   );
   const missingScope = await mcp.call("playbooks_project", {

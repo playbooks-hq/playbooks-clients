@@ -6,7 +6,7 @@ const scope = {
 		description: 'Owning Workspace UUID; required for external resource scope.',
 		required: true,
 	},
-	kind: { flag: 'kind', description: 'chats, agents, or projects.', required: true },
+	kind: { flag: 'kind', description: 'chats or projects.', required: true },
 	resource: { flag: 'resource', description: 'Resource UUID.', required: true },
 };
 const confirm = { flag: 'yes', description: 'Confirm the reviewed access change.', kind: 'boolean' as const };
@@ -14,12 +14,12 @@ const confirm = { flag: 'yes', description: 'Confirm the reviewed access change.
 export const resourceAccessTools: ToolDefinition[] = [
 	{
 		command: 'shared resources',
-		description: 'List accepted external Chat, Agent, and Project grants across Workspaces.',
+		description: 'List accepted external Chat and Project grants across Workspaces.',
 		toolset: 'core',
 		readOnly: true,
 		destructive: false,
 		options: {
-			type: { flag: 'type', description: 'all, chats, agents, or projects.' },
+			type: { flag: 'type', description: 'all, chats, or projects.' },
 			q: { flag: 'q', description: 'Search resource and Workspace names.' },
 			workspaceUuid: { flag: 'workspace-uuid', description: 'Narrow results to an owning Workspace UUID.' },
 			limit: { flag: 'limit', description: 'Page size (1-100).', kind: 'number' },

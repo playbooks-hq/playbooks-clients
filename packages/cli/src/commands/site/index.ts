@@ -440,6 +440,46 @@ export const getPreview = async (options: any) => sdkEnvelope(await (await siteC
 export const refreshPreview = async (options: any) =>
 	sdkEnvelope(await (await siteContext(options)).site.preview.refresh());
 
+const agentPreparation = (value: unknown): 'draft' | undefined => {
+	if (value === undefined) return undefined;
+	if (value !== 'draft') throw new CliError(422, 'Use --preparation draft to inspect the unreleased Project draft.');
+	return value;
+};
+export const listAgentSettings = async (options: any) =>
+	sdkList(
+		await (
+			await siteContext(options)
+		).site.agents.list({
+			...listParams(options),
+			preparation: agentPreparation(options.preparation),
+		}),
+	);
+export const getAgentSettings = async (options: any) =>
+	sdkEnvelope(await (await siteContext(options)).site.agents.get(identifier(options.agent, '--agent')));
+export const updateAgentSettings = async (options: any) => {
+	if (!options.yes) throw new CliError(422, 'Review the exact Site Agent settings and confirm with --yes.');
+	const { site } = await siteContext(options);
+	const data = await input(options, [
+		'expectedRevision',
+		'enabled',
+		'bindings',
+		'mcpBindings',
+		'preparation',
+		'expectedSourceRevision',
+	]);
+	return sdkEnvelope(await site.agents.update(identifier(options.agent, '--agent'), data));
+};
+export const listAgentConnectionOptions = async (options: any) =>
+	sdkEnvelope(await (await siteContext(options)).site.agents.connectionOptions(identifier(options.agent, '--agent')));
+export const getAgentMcpBindings = async (options: any) =>
+	sdkEnvelope(
+		await (
+			await siteContext(options)
+		).site.agents.mcpBindings(identifier(options.agent, '--agent'), {
+			preparation: agentPreparation(options.preparation),
+		}),
+	);
+
 export const getAgentAccess = async (options: any) =>
 	sdkEnvelope(await (await siteContext(options)).site.agentAccess.get());
 export const updateAgentAccess = async (options: any) => {
@@ -450,10 +490,3 @@ export const rotateAgentAccess = async (options: any) => {
 	if (!options.yes) throw new CliError(422, 'Confirm revoking the current Site Agent runtime key with --yes.');
 	return sdkEnvelope(await (await siteContext(options)).site.agentAccess.rotate());
 };
-
-export const agentSites = async (options: any) =>
-	sdkList(
-		await (await workspaceContext(options)).workspaceResource.agents
-			.reference(identifier(options.agent, '--agent'))
-			.sites.list(),
-	);

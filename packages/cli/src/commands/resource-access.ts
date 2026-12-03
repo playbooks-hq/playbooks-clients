@@ -17,8 +17,8 @@ type Operation =
 
 export const sharedResources = async (options: any) => {
 	const { client } = await authenticated(options);
-	if (options.type && !['all', 'chats', 'agents', 'projects'].includes(options.type))
-		throw new CliError(422, 'Select all, chats, agents, or projects.');
+	if (options.type && !['all', 'chats', 'projects'].includes(options.type))
+		throw new CliError(422, 'Select all, chats, or projects.');
 	return sdkEnvelope(
 		await client.session.sharedResources({
 			type: options.type,
@@ -31,8 +31,7 @@ export const sharedResources = async (options: any) => {
 };
 
 export const resourceAccess = (operation: Operation) => async (options: any) => {
-	if (!['chats', 'agents', 'projects'].includes(options.kind))
-		throw new CliError(422, 'Select chats, agents, or projects.');
+	if (!['chats', 'projects'].includes(options.kind)) throw new CliError(422, 'Select chats or projects.');
 	const context = await workspaceReferenceContext(options);
 	const resource = identifier(options.resource, '--resource');
 	const sharing = context.client.resourceSharing(context.workspaceUuid, options.kind, resource);

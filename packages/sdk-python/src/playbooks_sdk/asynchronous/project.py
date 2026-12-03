@@ -10,6 +10,7 @@ from playbooks_sdk.asynchronous.core import (
     Settings,
 )
 from playbooks_sdk.asynchronous.files import Files
+from playbooks_sdk.asynchronous.managed_agents import ManagedAgentBuilderConversations
 from playbooks_sdk.asynchronous.operators import ProjectConversations, Runs
 from playbooks_sdk.asynchronous.workers import Workers
 from playbooks_sdk.error import PlaybooksError
@@ -23,6 +24,10 @@ from playbooks_sdk.resource import (
     succeeded,
 )
 from playbooks_sdk.transport import AsyncTransport as Transport
+
+
+class ProjectAgents(Collection):
+    update_method = "PATCH"
 
 
 class ProjectTests(Endpoint):
@@ -274,9 +279,14 @@ class Project(Resource):
     def collaborators(self) -> Collaborators:
         return Collaborators(self._transport, f"{self._path}/collaborators")
 
+    def agent_conversations(self, agent_id: Identifier) -> ManagedAgentBuilderConversations:
+        return ManagedAgentBuilderConversations(
+            self._transport, f"{self._path}/agents/{identifier(agent_id)}/conversations"
+        )
+
     @property
     def agents(self) -> Collection:
-        return Collection(self._transport, f"{self._path}/agents")
+        return ProjectAgents(self._transport, f"{self._path}/agents")
 
     @property
     def tests(self) -> ProjectTests:
@@ -367,27 +377,20 @@ class Projects(Endpoint):
         id: Identifier,
         *,
         include: str | None = None,
-        agent_id: Identifier | None = None,
         test_id: Identifier | None = None,
     ) -> Project:
-        if agent_id is not None and test_id is not None:
-            raise PlaybooksError(422, "Choose either an Agent or a Test.")
         path = f"{self._path}/{identifier(id)}"
-        if agent_id is not None:
-            path += f"/agents/{identifier(agent_id)}/execution"
         if test_id is not None:
             path += f"/tests/{identifier(test_id)}/execution"
         data = (await self._transport.request(path, params={"include": include}))["data"]
-        child_id = agent_id if agent_id is not None else test_id
         child = data.get("childContext") or {}
         matches = (
             data.get("uuid") == str(id)
-            if child_id is None
+            if test_id is None
             else (
                 child.get("parentId") == str(id)
-                and data.get("executionProfile")
-                == ("operational" if agent_id is not None else "test")
-                and child.get("agentId" if agent_id is not None else "testId") == str(child_id)
+                and data.get("executionProfile") == "test"
+                and child.get("testId") == str(test_id)
             )
         )
         if not matches:

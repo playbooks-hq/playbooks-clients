@@ -42,12 +42,7 @@ export {
 	getChatTemplateSetupItem,
 	importChatTemplateResources,
 } from 'src/commands/workspace/templates/chat';
-export {
-	createAgentTemplate,
-	getAgentTemplateDraft,
-	createProjectTemplate,
-	getProjectTemplateDraft,
-} from 'src/commands/workspace/templates/drafts';
+export { createProjectTemplate, getProjectTemplateDraft } from 'src/commands/workspace/templates/drafts';
 export {
 	getMemberGovernance,
 	deactivateMember,

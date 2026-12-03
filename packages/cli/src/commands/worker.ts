@@ -1,20 +1,33 @@
 import { CliError } from 'src/services/cli-client';
-import { workspaceReferenceContext } from 'src/services/command-context';
+import { workspaceContext, workspaceReferenceContext } from 'src/services/command-context';
 import { identifier, input, integerOption, listParams } from 'src/utils/cli-input';
 import { sdkEnvelope, sdkList } from 'src/utils/sdk-output';
 
 export const workerOperation = (operation: string) => async (options: any) => {
 	const { workspaceReference } = await workspaceReferenceContext(options);
 	const owner = identifier(options.owner, '--owner');
-	if (!['chat', 'agent', 'project'].includes(options.kind))
-		throw new CliError(422, 'Provide --kind chat, agent, or project.');
-	const conversationId = integerOption(options.conversation, 'conversation', 1);
-	const collection =
-		options.kind === 'chat'
-			? workspaceReference.chats.workers(owner)
-			: options.kind === 'agent'
-				? workspaceReference.agents.reference(owner).workers
+	if (!['chat', 'project', 'project-agent', 'site-agent'].includes(options.kind))
+		throw new CliError(422, 'Provide --kind chat, project, project-agent, or site-agent.');
+	const agent = options.kind.endsWith('-agent') ? identifier(options.agent, '--agent') : null;
+	let collection;
+	let conversationId;
+	if (agent) {
+		const environment =
+			options.kind === 'site-agent'
+				? await (await workspaceContext(options)).workspaceResource.sites.get(owner)
+				: await workspaceReference.projects.get(owner);
+		const conversations = environment.agents.conversations(agent);
+		const parent = identifier(options.conversation, '--conversation');
+		conversationId = integerOption((await conversations.get(parent)).toJSON().id, 'conversation', 1);
+		collection = conversations.workers(parent);
+	} else {
+		if (options.agent !== undefined) throw new CliError(422, '--agent requires a managed Agent owner kind.');
+		conversationId = integerOption(options.conversation, 'conversation', 1);
+		collection =
+			options.kind === 'chat'
+				? workspaceReference.chats.workers(owner)
 				: (await workspaceReference.projects.get(owner)).workers;
+	}
 	if (operation === 'list') return sdkList(await collection.list({ ...listParams(options), conversationId }));
 	if (operation === 'create') {
 		const data = await input(options, [

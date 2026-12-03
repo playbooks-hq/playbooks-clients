@@ -1,9 +1,8 @@
 import { name, version } from 'package.json';
-import { Agents } from 'src/agents.js';
 import { PlaybooksError } from 'src/error.js';
 import { chatConversations, Runs } from 'src/operators.js';
 import { Projects } from 'src/project.js';
-import { get, identifier, listing } from 'src/resource.js';
+import { get, identifier, listing, record } from 'src/resource.js';
 import { ResourceSharing } from 'src/resource-sharing.js';
 import { Transport } from 'src/transport.js';
 import type { ApiResponse, SharedResourceListOptions, SharedResourcePage } from 'src/types.js';
@@ -12,7 +11,6 @@ import type { ClientOptions, Identifier, ListOptions, WorkspaceData, WorkspaceUp
 import { chats, chatTemplates, updateWorkspace, Workspace } from 'src/workspace.js';
 
 export interface WorkspaceReference {
-	agents: Agents;
 	projects: Projects;
 	chats: ReturnType<typeof chats>;
 	conversations: ReturnType<typeof chatConversations>;
@@ -37,14 +35,17 @@ export class PlaybooksSDK {
 	get session() {
 		return {
 			get: () => get(this.#transport(), '/session'),
-			sharedResources: (options: SharedResourceListOptions = {}) =>
-				get<SharedResourcePage>(this.#transport(), '/session/shared-resources', options),
+			sharedResources: async (options: SharedResourceListOptions = {}) => {
+				if (options.type && !['all', 'chats', 'projects'].includes(options.type))
+					throw new PlaybooksError(422, 'Select all, chats, or projects.');
+				const page = (await get<SharedResourcePage>(this.#transport(), '/session/shared-resources', options)).toJSON();
+				return record({ ...page, items: page.items.filter(item => item.type === 'chat' || item.type === 'project') });
+			},
 		};
 	}
-	resourceSharing(workspace: Identifier, kind: 'chats' | 'agents' | 'projects', id: Identifier) {
+	resourceSharing(workspace: Identifier, kind: 'chats' | 'projects', id: Identifier) {
 		identifier(workspace);
-		if (!['chats', 'agents', 'projects'].includes(kind))
-			throw new PlaybooksError(422, 'Select chats, agents, or projects.');
+		if (!['chats', 'projects'].includes(kind)) throw new PlaybooksError(422, 'Select chats or projects.');
 		return new ResourceSharing(this.#transport(String(workspace)), kind, id);
 	}
 
@@ -55,7 +56,6 @@ export class PlaybooksSDK {
 				identifier(id);
 				const transport = this.#transport(String(id));
 				return {
-					agents: new Agents(transport),
 					projects: new Projects(transport),
 					chats: chats(transport),
 					conversations: chatConversations(transport, String(id)),
@@ -94,6 +94,8 @@ export class PlaybooksSDK {
 				get(this.#publicTransport(), `/explore/templates/${identifier(id)}/versions/${identifier(versionId)}`),
 			list: (options: ExploreTemplateListOptions = {}) => {
 				const { workspace, ...params } = options;
+				if (params.kind && !['all', 'chat', 'project', 'workspace'].includes(params.kind))
+					throw new PlaybooksError(422, 'Select a current Template kind.');
 				if (params.view === 'following') {
 					if (!workspace) throw new PlaybooksError(422, 'Following requires a selected Workspace.');
 					if (!this.#options.apiKey) throw new PlaybooksError(401, 'Following requires an API key.');

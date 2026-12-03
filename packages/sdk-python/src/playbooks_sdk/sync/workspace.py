@@ -3,7 +3,6 @@ from urllib.parse import quote
 
 from playbooks_sdk.error import PlaybooksError
 from playbooks_sdk.resource import ApiResponse, Data, Identifier, Resource, identifier
-from playbooks_sdk.sync.agents import Agents
 from playbooks_sdk.sync.content import Artifacts, Sources
 from playbooks_sdk.sync.core import (
     EditableCollection,
@@ -121,6 +120,11 @@ class ChatSchedules(ReadCollection):
 class Templates(EditableCollection):
     update_method = "PATCH"
 
+    def list(self, **options: Any) -> ApiResponse:
+        if options.get("kind") not in (None, "chat", "project", "workspace"):
+            raise PlaybooksError(422, "Select a current Template kind.")
+        return super().list(**options)
+
     def create_from_chat(self, chat_id: Identifier) -> Any:
         return self._action(f"/chats/{identifier(chat_id)}/template", "POST", {})
 
@@ -132,12 +136,6 @@ class Templates(EditableCollection):
 
     def draft_from_project(self, project_id: Identifier) -> Any:
         return self._get(f"/projects/{identifier(project_id)}/template")
-
-    def create_from_agent(self, agent_id: Identifier) -> Any:
-        return self._action(f"/agents/{identifier(agent_id)}/template", "POST", {})
-
-    def draft_from_agent(self, agent_id: Identifier) -> Any:
-        return self._get(f"/agents/{identifier(agent_id)}/template")
 
     def create_from_workspace(self) -> Any:
         """Requires the Workspace owner's authenticated human session."""
@@ -297,10 +295,6 @@ class Workspace(Resource):
         return self
 
     @property
-    def agents(self) -> Agents:
-        return Agents(self._transport, "/agents")
-
-    @property
     def sites(self) -> Sites:
         return Sites(self._transport)
 
@@ -424,10 +418,6 @@ class WorkspaceReference:
 
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
-
-    @property
-    def agents(self) -> Agents:
-        return Agents(self._transport, "/agents")
 
     @property
     def projects(self) -> Projects:

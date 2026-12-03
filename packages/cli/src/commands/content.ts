@@ -1,16 +1,13 @@
-import { agentContext } from 'src/commands/agent';
 import { CliError } from 'src/services/cli-client';
 import { projectContext, workspaceReferenceContext } from 'src/services/command-context';
-import { confirm } from 'src/utils/cli-confirm';
 import { identifier, input, integerOption, textOption } from 'src/utils/cli-input';
 import { sdkEnvelope, sdkList } from 'src/utils/sdk-output';
 
-type ContentOwner = 'chat' | 'project' | 'agent';
+type ContentOwner = 'chat' | 'project';
 
 export const contentOwners = [
 	{ owner: 'chat', command: 'workspace chat' },
 	{ owner: 'project', command: 'project' },
-	{ owner: 'agent', command: 'agent' },
 ] as const;
 
 const chatContent = async (options: any) => {
@@ -32,10 +29,9 @@ const optionalText = (value: unknown, flag: string) => (value === undefined ? un
 const bytes = (content: Uint8Array) => sdkEnvelope({ contentBase64: Buffer.from(content).toString('base64') });
 
 export const sourceOperation = (owner: ContentOwner, operation: string) => async (options: any) => {
-	const agentSources = owner === 'agent' ? (await agentContext(options)).agent.sources : undefined;
 	const projectSources = owner === 'project' ? (await projectContext(options)).projectResource.sources : undefined;
 	const chatSources = owner === 'chat' ? (await chatContent(options)).sources : undefined;
-	const sources = agentSources ?? projectSources ?? chatSources!;
+	const sources = projectSources ?? chatSources!;
 	if (operation === 'list') {
 		const type = options.type;
 		if (type !== undefined && !['images', 'documents', 'data', 'email'].includes(type))
@@ -72,70 +68,25 @@ export const sourceOperation = (owner: ContentOwner, operation: string) => async
 				const expectedBranchId = integerOption(data.expectedBranchId, 'expectedBranchId', 1);
 				return sdkEnvelope(await projectSources.copyToFileSystem(id, { ...copy, expectedBranchId }));
 			}
-			const selected = agentSources ?? chatSources!;
-			return sdkEnvelope(await selected.copyToFileSystem(id, copy));
+			return sdkEnvelope(await chatSources!.copyToFileSystem(id, copy));
 		}
 	}
-	if (!agentSources) throw new CliError(422, 'This Source operation requires an Agent.');
-	switch (operation) {
-		case 'rename':
-			return sdkEnvelope(
-				await agentSources.rename(id, {
-					...selection,
-					...(await input(options, ['expectedName', 'name', 'activityConversationId'])),
-				}),
-			);
-		case 'duplicate':
-			return sdkEnvelope(
-				await agentSources.duplicate(id, {
-					...selection,
-					...(await input(options, ['expectedName', 'name', 'requestId', 'activityConversationId'])),
-				}),
-			);
-		case 'delete':
-			await confirm(options, `Delete Source ${id} from this Agent?`);
-			return sdkEnvelope(
-				await agentSources.delete(id, {
-					...selection,
-					...(await input(options, ['expectedName', 'activityConversationId'])),
-				}),
-			);
-		default:
-			throw new CliError(422, 'Unknown Source operation.');
-	}
+	throw new CliError(422, 'Unknown Source operation.');
 };
 
 export const artifactOperation = (owner: ContentOwner, operation: string) => async (options: any) => {
-	const agentArtifacts = owner === 'agent' ? (await agentContext(options)).agent.artifacts : undefined;
-	const customerArtifacts =
+	const artifacts =
 		owner === 'chat'
 			? (await chatContent(options)).artifacts
-			: owner === 'project'
-				? (await projectContext(options)).projectResource.artifacts
-				: undefined;
-	const artifacts = agentArtifacts ?? customerArtifacts!;
+			: (await projectContext(options)).projectResource.artifacts;
 	if (operation === 'list') return sdkList(await artifacts.list(contentList(options)));
-	if (operation === 'prepare' && agentArtifacts)
-		return sdkEnvelope(
-			await agentArtifacts.prepare(
-				await input(options, [
-					'conversationId',
-					'requestId',
-					'artifactId',
-					'expectedVersionId',
-					'name',
-					'type',
-					'source',
-				]),
-			),
-		);
-	if (customerArtifacts && (operation === 'register' || operation === 'prepare')) {
+	if (operation === 'register' || operation === 'prepare') {
 		const fields = ['requestId', 'name', 'type', 'origin', 'editingSource'];
 		const data = await input(
 			options,
 			operation === 'register' ? [...fields, 'sourceReceipt'] : [...fields, 'artifactId', 'paths', 'routingMode'],
 		);
-		return sdkEnvelope(await customerArtifacts[operation](data));
+		return sdkEnvelope(await artifacts[operation](data));
 	}
 	const id = identifier(options.artifact, '--artifact');
 	const version = optionalText(options.version, 'version');
@@ -148,30 +99,13 @@ export const artifactOperation = (owner: ContentOwner, operation: string) => asy
 			return bytes(await artifacts.export(id, version));
 		case 'update':
 			return sdkEnvelope(
-				await artifacts.update(
-					id,
-					await input(options, [
-						'name',
-						'description',
-						'activityConversationId',
-						...(agentArtifacts ? ['archived'] : []),
-					]),
-				),
+				await artifacts.update(id, await input(options, ['name', 'description', 'activityConversationId'])),
 			);
 		case 'open':
 		case 'preview':
-			if (customerArtifacts) return sdkEnvelope(await customerArtifacts[operation](id, version));
-			break;
+			return sdkEnvelope(await artifacts[operation](id, version));
 		case 'download':
-			if (customerArtifacts) return bytes(await customerArtifacts.download(id, version));
-			break;
-		case 'delete':
-			if (agentArtifacts) {
-				await confirm(options, `Delete Artifact ${id} from this Agent?`);
-				const data = await input(options, ['confirmation']);
-				return sdkEnvelope(await agentArtifacts.delete(id, textOption(data.confirmation, 'confirmation')));
-			}
-			break;
+			return bytes(await artifacts.download(id, version));
 	}
 	throw new CliError(422, 'Unknown Artifact operation for this owner.');
 };

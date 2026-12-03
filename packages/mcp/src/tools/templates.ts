@@ -63,28 +63,6 @@ export const templatesTools: ToolDefinition[] = [
 		},
 	},
 	{
-		command: 'workspace agent template create',
-		description: 'Create or return the private draft Template for an authorized Agent.',
-		toolset: 'templates',
-		readOnly: false,
-		destructive: false,
-		options: {
-			agent: { flag: 'agent', description: 'Source Agent UUID.', required: true },
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace identifier.', required: true },
-		},
-	},
-	{
-		command: 'workspace agent template draft',
-		description: 'Read the owned draft Template for an authorized Agent, if one exists.',
-		toolset: 'templates',
-		readOnly: true,
-		destructive: false,
-		options: {
-			agent: { flag: 'agent', description: 'Source Agent UUID.', required: true },
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace identifier.', required: true },
-		},
-	},
-	{
 		command: 'workspace chat template setup',
 		description: 'Inspect safe importable resources and connection setup for an authorized adopted Chat.',
 		toolset: 'templates',
@@ -251,7 +229,7 @@ export const templatesTools: ToolDefinition[] = [
 				flag: 'category',
 				description: 'Category identifier from categories.',
 			},
-			kind: { flag: 'kind', description: 'Template kind: project, agent, chat, or workspace.' },
+			kind: { flag: 'kind', description: 'Template kind: project, chat, or workspace.' },
 		},
 	},
 	{

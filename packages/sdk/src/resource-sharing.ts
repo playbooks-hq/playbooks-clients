@@ -7,7 +7,7 @@ export class ResourceSharing {
 	#path: string;
 	constructor(
 		private transport: Transport,
-		private kind: 'chats' | 'agents' | 'projects',
+		private kind: 'chats' | 'projects',
 		id: Identifier,
 	) {
 		this.#path = `/${kind}/${identifier(id)}`;

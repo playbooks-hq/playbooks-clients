@@ -1,4 +1,3 @@
-import { Agents } from 'src/agents.js';
 import { Collection } from 'src/collection.js';
 import { CustomerArtifacts } from 'src/customer-artifacts.js';
 import { PlaybooksError } from 'src/error.js';
@@ -68,9 +67,6 @@ export class Workspace extends Resource<WorkspaceData> {
 		this.replace(data);
 		return this;
 	}
-	get agents() {
-		return new Agents(this.#transport);
-	}
 	get projects() {
 		return new Projects(this.#transport);
 	}
@@ -118,16 +114,16 @@ export class Workspace extends Resource<WorkspaceData> {
 				action<TemplateData>(this.#transport, `/projects/${identifier(projectId)}/template`, 'POST', {}),
 			draftFromProject: async (projectId: Identifier): Promise<TemplateData | null> =>
 				(await get<TemplateData>(this.#transport, `/projects/${identifier(projectId)}/template`)) || null,
-			createFromAgent: (agentId: Identifier) =>
-				action<TemplateData>(this.#transport, `/agents/${identifier(agentId)}/template`, 'POST', {}),
-			draftFromAgent: async (agentId: Identifier): Promise<TemplateData | null> =>
-				(await get<TemplateData>(this.#transport, `/agents/${identifier(agentId)}/template`)) || null,
 			/** Requires the Workspace owner's authenticated human session. */
 			createFromWorkspace: () => action<TemplateData>(this.#transport, '/workspace/template', 'POST', {}),
 			/** Requires the Workspace owner's authenticated human session. */
 			draftFromWorkspace: async (): Promise<TemplateData | null> =>
 				(await get<TemplateData>(this.#transport, '/workspace/template')) || null,
-			list: (options?: TemplateListOptions) => collection.list(options),
+			list: (options?: TemplateListOptions) => {
+				if (options?.kind && !['chat', 'project', 'workspace'].includes(options.kind))
+					throw new PlaybooksError(422, 'Select a current Template kind.');
+				return collection.list(options);
+			},
 			get: (id: Identifier, options: { include?: string } = {}) => collection.get(id, options),
 			update: (id: Identifier, input: TemplateUpdate) => collection.update(id, input),
 			publish: async (id: Identifier, input: TemplatePublish = {}) => {

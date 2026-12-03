@@ -52,30 +52,36 @@ const snapshot = project.toJSON();
 
 `toJSON()` and `JSON.stringify(resource)` serialize API data only, including extra Server fields, and exclude client credentials and transport internals. Mutating a returned snapshot does not change the resource. Returned operation receipts remain receipts: accepting work does not mean execution has finished.
 
-## Managed Workspace Agents
+## Managed Agents
 
-Create a Workspace Agent through the Playbooks UI or with an authorized User API key. Grant the Project or Site application access to that Agent before using its backend runtime credential:
+Author the draft through `project.agents` and inspect the version selected by the current release through `site.agents`. Authorized builders can use `project.agents.conversations(agentId)` and `site.agents.conversations(agentId)`. Builder conversation history belongs to the person and environment.
+
+In backend code, authenticate the application user and derive a stable opaque subject from their verified identity. Use the runtime URL and credential issued for the current Project or Site.
 
 ```ts
-const agentsClient = new PlaybooksSDK({
-  baseUrl: process.env.PLAYBOOKS_AGENTS_URL,
-  apiKey: process.env.PLAYBOOKS_AGENTS_KEY,
+import { managedAgentRuntime } from '@playbooks/sdk';
+
+const conversations = managedAgentRuntime({
+  baseUrl: process.env.PLAYBOOKS_AGENTS_URL!,
+  apiKey: process.env.PLAYBOOKS_AGENTS_KEY!,
+  subject: authenticatedUser.subject,
+}, agentId);
+const conversation = await conversations.create({ idempotencyKey: conversationRequestId });
+const accepted = await conversations.send(conversation.uuid, {
+  text: 'Check my order status.',
+  idempotencyKey: messageRequestId,
+  operationGrant: {
+    capability: 'commerce-bigcommerce-orders',
+    operation: 'get_order',
+    args: { orderId: verifiedOrder.id, customerId: verifiedOrder.customerId },
+  },
 });
-const agents = agentsClient.workspaces.reference('WORKSPACE_UUID').agents;
-const agent = await agents.get('EXISTING_AGENT_UUID');
-const execution = await agent.executions.create({
-  instruction: 'Summarize the latest support request.',
-  idempotencyKey: 'support-request-123',
-});
+const run = await conversations.execution(accepted.execution.id);
 ```
 
-The service derives application identity from the credential; the Workspace identifier is request context, not authorization. Application credentials cannot create Agents. An existing Agent requires an explicit application grant with the role needed for the operation; Editor permits invocation. Project development and Site production grants are separate. Test runtimes do not inherit either grant.
+Verify the order belongs to the signed-in customer before constructing the grant. Set up a dedicated BigCommerce store-level API account with Orders read-only access in each environment where the Agent should use it. Use a sandbox store for Project testing and assign the intended store connection in Site settings. Pass credentials only through the platform's connection settings. The runtime checks the exact approved arguments and returns order status fields. A request without a grant has no application operation authority.
 
-Use `agent.applicationGrants.get/update/remove` to manage application access with the Agent revision. Optional `projectId` or `siteId` associations organize Agents and never grant access. Conversations keep separate histories but share the Agent's resources and permissions. Agent access does not grant access to Project/Site secrets.
-
-The Agent Sandbox summary is `agent.sandbox.get()`. With Agent resources-management access, use `agent.sandbox.config.get()` for `currentVersionId` and current numeric resources, then `agent.sandbox.config.configure({ expectedVersionId, resources: { cpu, memoryGiB, storageGiB } }, idempotencyKey)` to request a size. The Server validates the three values independently. Reuse the same key with the same request after an uncertain resize response; inspect `resize` for requested, applied, and operation progress. Sandbox lifecycle is automatic.
-
-Using ordinary authorized user API credentials, `project.agentAccess` and `site.agentAccess` expose `get`, `update({ enabled })`, and `rotate`. Revocation takes effect immediately; replacement runtime variables require a Sandbox restart or normal Site release update. These operations do not redeploy production. Keep credentials on the backend and out of logs and prompts.
+Keep runtime keys in backend code. Reuse the same idempotency key only for the same request and subject. Read execution state, usage, and saved messages after acceptance. Use the scoped `control`, `retry`, `continueQueue`, or `cancel` operations when the run state allows it. Stream authorized events with `stream` or read conversation-owned bytes with `attachment`.
 
 ## Project worker and Test execution
 

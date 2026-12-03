@@ -3,6 +3,7 @@ import { Collection } from 'src/collection.js';
 import { CustomerArtifacts } from 'src/customer-artifacts.js';
 import { PlaybooksError } from 'src/error.js';
 import { Files } from 'src/files.js';
+import { ManagedAgentBuilderConversations } from 'src/managed-agent-conversations.js';
 import { ProjectConversations, Runs } from 'src/operators.js';
 import { ProjectTests } from 'src/project-tests.js';
 import { action, get, identifier, listing, record, Resource, succeeded } from 'src/resource.js';
@@ -143,8 +144,11 @@ export class Project extends Resource<ProjectData> {
 		const collection = new Collection<ProjectAgentData, ProjectAgentUpdate, ProjectAgentCreate>(
 			this.#transport,
 			`${this.#path}/agents`,
+			'PATCH',
 		);
 		return {
+			conversations: (id: Identifier) =>
+				new ManagedAgentBuilderConversations(this.#transport, `${this.#path}/agents/${identifier(id)}/conversations`),
 			list: (options?: ListOptions) => collection.list(options),
 			get: (id: Identifier, options: { include?: string } = {}) => collection.get(id, options),
 			create: (input: ProjectAgentCreate) => collection.create(input),
@@ -304,20 +308,17 @@ export class Projects {
 		return { ...response, data: response.data.map(item => new Project(this.#transport, item.toJSON())) };
 	}
 	async get(id: Identifier, options: ProjectGetOptions = {}) {
-		const { agentId, testId, ...params } = options;
-		if (agentId !== undefined && testId !== undefined)
-			throw new PlaybooksError(422, 'Choose either an Agent or a Test.');
+		if ('agentId' in options) throw new PlaybooksError(422, 'Use Project Agent conversations for managed Agents.');
+		const { testId, ...params } = options;
 		let path = `/projects/${identifier(id)}`;
-		if (agentId !== undefined) path += `/agents/${identifier(agentId)}/execution`;
 		if (testId !== undefined) path += `/tests/${identifier(testId)}/execution`;
 		const { data } = await this.#transport.request(path, 'GET', undefined, params);
-		const childId = agentId ?? testId;
 		const matches =
-			childId === undefined
+			testId === undefined
 				? data.uuid === String(id)
 				: data.childContext?.parentId === String(id) &&
-					data.executionProfile === (agentId !== undefined ? 'operational' : 'test') &&
-					data.childContext?.[agentId !== undefined ? 'agentId' : 'testId'] === String(childId);
+					data.executionProfile === 'test' &&
+					data.childContext?.testId === String(testId);
 		if (!matches) throw new PlaybooksError(502, 'The Project identity did not match.');
 		return new Project(this.#transport, data, path);
 	}

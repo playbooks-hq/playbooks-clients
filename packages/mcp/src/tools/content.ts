@@ -8,7 +8,6 @@ const customerArtifactType = z
 	.optional();
 const paths = z.array(text).min(1);
 const routingMode = z.enum(['files', 'spa']).optional();
-const confirmation: ToolOption = { flag: 'yes', kind: 'boolean', description: 'Confirm the reviewed action.' };
 const workspace: ToolOption = { flag: 'workspace', description: 'Owning Workspace UUID.', required: true };
 const page: ToolOption = { flag: 'page', kind: 'number', description: 'Zero-based page.' };
 const query: ToolOption = { flag: 'query', description: 'Search names.' };
@@ -18,23 +17,9 @@ const ownerOption = (owner: string): ToolOption => ({
 	required: true,
 });
 
-const agentArtifactPrepare = z.strictObject({
-	conversationId: text,
-	requestId: text,
-	artifactId: text.optional(),
-	expectedVersionId: text.nullable().optional(),
-	name: text,
-	type: text.optional(),
-	source: z.discriminatedUnion('kind', [
-		z.strictObject({ kind: z.literal('agent-tree'), revisionId: text, entrypoint: text, paths, routingMode }),
-		z.strictObject({ kind: z.literal('agent-output'), outputId: text, checksum: text }),
-	]),
-});
-
 const owners = [
 	{ owner: 'chat', prefix: 'workspace chat', toolset: 'workspace' },
 	{ owner: 'project', prefix: 'project', toolset: 'project' },
-	{ owner: 'agent', prefix: 'agent', toolset: 'core' },
 ] as const;
 
 export const contentTools: ToolDefinition[] = owners.flatMap(({ owner, prefix, toolset }) => {
@@ -60,30 +45,6 @@ export const contentTools: ToolDefinition[] = owners.flatMap(({ owner, prefix, t
 				...(owner === 'project' ? { expectedBranchId: numericId } : {}),
 			}),
 		},
-		...(owner === 'agent'
-			? [
-					{
-						operation: 'rename',
-						description: 'Rename the Agent Source using its expected current name.',
-						dataSchema: z.strictObject({ expectedName: text, name: text, activityConversationId: text.optional() }),
-					},
-					{
-						operation: 'duplicate',
-						description: 'Duplicate the Agent Source using a stable request ID.',
-						dataSchema: z.strictObject({
-							expectedName: text,
-							name: text,
-							requestId: text,
-							activityConversationId: text.optional(),
-						}),
-					},
-					{
-						operation: 'delete',
-						description: 'Delete the Agent Source using its expected current name.',
-						dataSchema: z.strictObject({ expectedName: text, activityConversationId: text.optional() }),
-					},
-				]
-			: []),
 	];
 
 	const artifact: Record<string, ToolOption> = {
@@ -132,7 +93,7 @@ export const contentTools: ToolDefinition[] = owners.flatMap(({ owner, prefix, t
 			operation: 'prepare',
 			description: 'Prepare an Artifact from explicitly selected saved content and a stable request ID.',
 			options: scope,
-			dataSchema: owner === 'agent' ? agentArtifactPrepare : customerPrepare,
+			dataSchema: customerPrepare,
 		},
 		{
 			operation: 'update',
@@ -142,41 +103,29 @@ export const contentTools: ToolDefinition[] = owners.flatMap(({ owner, prefix, t
 				name: text.optional(),
 				description: z.string().optional(),
 				activityConversationId: text.optional(),
-				...(owner === 'agent' ? { archived: z.boolean().optional() } : {}),
 			}),
 		},
-		...(owner === 'agent'
-			? [
-					{
-						operation: 'delete',
-						description: 'Delete an Agent Artifact using the exact Artifact name.',
-						options: { ...artifact, confirm: confirmation },
-						dataSchema: z.strictObject({ confirmation: text }),
-					},
-				]
-			: [
-					{
-						operation: 'open',
-						description: 'Request a viewing link for the selected Artifact version.',
-						options: { ...artifact, version },
-					},
-					{
-						operation: 'preview',
-						description: 'Return preview HTML for the selected Artifact version as data.',
-						options: { ...artifact, version },
-					},
-					{
-						operation: 'download',
-						description: 'Return saved Artifact bytes as Base64.',
-						options: { ...artifact, version },
-					},
-					{
-						operation: 'register',
-						description: 'Register an Artifact from a reviewed origin and exact editing source or Source receipt.',
-						options: scope,
-						dataSchema: registration,
-					},
-				]),
+		{
+			operation: 'open',
+			description: 'Request a viewing link for the selected Artifact version.',
+			options: { ...artifact, version },
+		},
+		{
+			operation: 'preview',
+			description: 'Return preview HTML for the selected Artifact version as data.',
+			options: { ...artifact, version },
+		},
+		{
+			operation: 'download',
+			description: 'Return saved Artifact bytes as Base64.',
+			options: { ...artifact, version },
+		},
+		{
+			operation: 'register',
+			description: 'Register an Artifact from a reviewed origin and exact editing source or Source receipt.',
+			options: scope,
+			dataSchema: registration,
+		},
 	];
 
 	return [
@@ -199,8 +148,8 @@ export const contentTools: ToolDefinition[] = owners.flatMap(({ owner, prefix, t
 				description,
 				toolset,
 				readOnly: !dataSchema,
-				destructive: operation === 'delete',
-				options: operation === 'delete' ? { ...source, confirm: confirmation } : source,
+				destructive: false,
+				options: source,
 				dataSchema,
 			}),
 		),
@@ -218,7 +167,7 @@ export const contentTools: ToolDefinition[] = owners.flatMap(({ owner, prefix, t
 				description,
 				toolset,
 				readOnly: !dataSchema,
-				destructive: operation === 'delete',
+				destructive: false,
 				options,
 				dataSchema,
 			}),
@@ -239,12 +188,6 @@ const readCursor: Record<string, ToolOption> = {
 		required: true,
 	},
 };
-const agentConversation = {
-	workspace,
-	agent: ownerOption('agent'),
-	conversation: { flag: 'conversation', description: 'Conversation UUID.', required: true },
-};
-
 export const contentConversationTools: ToolDefinition[] = [
 	{
 		command: 'workspace chat conversation read',
@@ -252,58 +195,11 @@ export const contentConversationTools: ToolDefinition[] = [
 		toolset: 'workspace',
 		readOnly: false,
 		destructive: false,
-		options: { workspace, chat: ownerOption('chat'), conversation: agentConversation.conversation, ...readCursor },
-	},
-	...(['read', 'unread'] as const).map(
-		(operation): ToolDefinition => ({
-			command: `agent conversation ${operation}`,
-			description: `Mark the selected Agent conversation ${operation}.`,
-			toolset: 'core',
-			readOnly: false,
-			destructive: false,
-			options: { ...agentConversation, ...(operation === 'read' ? readCursor : {}) },
-		}),
-	),
-	{
-		command: 'agent plan get',
-		description: 'Read the current Agent conversation Plan or select an exact Plan and revision.',
-		toolset: 'core',
-		readOnly: true,
-		destructive: false,
 		options: {
-			...agentConversation,
-			plan: { flag: 'plan', description: 'Plan UUID. Omit to read the current Plan.' },
-			revision: { flag: 'revision', description: 'Exact revision ID for the selected Plan.' },
+			workspace,
+			chat: ownerOption('chat'),
+			conversation: { flag: 'conversation', description: 'Conversation UUID.', required: true },
+			...readCursor,
 		},
-	},
-	{
-		command: 'agent plan source',
-		description: 'Read exact Plan source from an Agent conversation message part.',
-		toolset: 'core',
-		readOnly: true,
-		destructive: false,
-		options: {
-			...agentConversation,
-			message: { flag: 'message', kind: 'number', description: 'Source message ID.', required: true },
-			part: { flag: 'part', description: 'Exact message part ID.', required: true },
-		},
-	},
-	{
-		command: 'agent plan create',
-		description: 'Create an Agent conversation Plan.',
-		toolset: 'core',
-		readOnly: false,
-		destructive: false,
-		options: agentConversation,
-		dataSchema: z.strictObject({ title: text, content: text }),
-	},
-	{
-		command: 'agent plan revise',
-		description: 'Revise the selected Agent conversation Plan using its expected revision.',
-		toolset: 'core',
-		readOnly: false,
-		destructive: false,
-		options: { ...agentConversation, plan: { flag: 'plan', description: 'Plan UUID.', required: true } },
-		dataSchema: z.strictObject({ revision: text, content: text }),
 	},
 ];

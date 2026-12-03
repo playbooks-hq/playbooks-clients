@@ -1,9 +1,35 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { PlaybooksError } from 'src/error.js';
+import { ManagedAgentBuilderConversations } from 'src/managed-agent-conversations.js';
 import { action, get, identifier, listing, record, Resource } from 'src/resource.js';
 import type { Transport } from 'src/transport.js';
 import type { Identifier, ListOptions, ReleaseData, WaitOptions } from 'src/types.js';
+
+export interface SiteAgentConnectionBinding {
+	capability: string;
+	connectorId: number;
+}
+
+export interface SiteAgentMcpBinding {
+	requirement: string;
+	source: string;
+	operations: string[];
+}
+
+export type SiteAgentSettingsUpdate =
+	| {
+			expectedRevision: number;
+			enabled?: boolean;
+			bindings?: SiteAgentConnectionBinding[];
+			mcpBindings?: SiteAgentMcpBinding[];
+	  }
+	| {
+			preparation: 'draft';
+			expectedRevision: number;
+			expectedSourceRevision: number;
+			mcpBindings: SiteAgentMcpBinding[];
+	  };
 
 export interface SiteSource {
 	type: 'project' | 'chat' | 'agent';
@@ -195,6 +221,22 @@ export class Site extends Resource<SiteData> {
 		this.#transport = transport;
 		this.#path = `/sites/${identifier(data.uuid)}`;
 	}
+	get agents() {
+		const path = `${this.#path}/agents`;
+		const agentPath = (id: Identifier) => path + '/' + identifier(id);
+		return {
+			list: (options: ListOptions & { preparation?: 'draft' } = {}) => listing(this.#transport, path, options),
+			get: (id: Identifier) => get(this.#transport, agentPath(id)),
+			update: (id: Identifier, settings: SiteAgentSettingsUpdate) =>
+				action(this.#transport, agentPath(id), 'PATCH', settings),
+			connectionOptions: (id: Identifier) => get(this.#transport, agentPath(id) + '/options'),
+			mcpBindings: (id: Identifier, options: { preparation?: 'draft' } = {}) =>
+				get(this.#transport, agentPath(id) + '/mcp-bindings', options),
+			conversations: (id: Identifier) =>
+				new ManagedAgentBuilderConversations(this.#transport, agentPath(id) + '/conversations'),
+		};
+	}
+
 	get agentAccess() {
 		const path = `${this.#path}/agent-access`;
 		return {

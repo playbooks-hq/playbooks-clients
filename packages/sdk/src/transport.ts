@@ -9,7 +9,12 @@ export class Transport {
 	readonly workspace?: string;
 	readonly baseUrl: string;
 	readonly clientHeader: string;
-	constructor(options: ClientOptions = {}, workspace?: string, clientHeader = `${name}@${version}`) {
+	constructor(
+		options: ClientOptions = {},
+		workspace?: string,
+		clientHeader = `${name}@${version}`,
+		private readonly headers: Record<string, string> = {},
+	) {
 		this.token = options.apiKey;
 		this.workspace = workspace;
 		this.baseUrl = options.baseUrl ?? 'https://api.playbooks.ai';
@@ -35,6 +40,7 @@ export class Transport {
 			signal,
 			headers: {
 				client: this.clientHeader,
+				...this.headers,
 				accept: 'text/event-stream',
 				...(this.token ? { authorization: this.token } : {}),
 				...(this.workspace ? { workspace: this.workspace } : {}),
@@ -76,6 +82,7 @@ export class Transport {
 				signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30000)]) : AbortSignal.timeout(30000),
 				headers: {
 					client: this.clientHeader,
+					...this.headers,
 					accept: binary ? 'application/octet-stream' : 'application/json',
 					...(data && !(data instanceof FormData) ? { 'content-type': 'application/json' } : {}),
 					...(this.token ? { authorization: this.token } : {}),

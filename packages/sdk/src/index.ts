@@ -1,26 +1,3 @@
-export { Agent, AgentReference, Agents } from 'src/agents.js';
-export type {
-	AgentData,
-	ArtifactData,
-	AgentApplicationGrant,
-	AgentFileResult,
-	AgentApplicationAccess,
-	AgentExternalKind,
-	AgentExternalGrant,
-	AgentCreate,
-	AgentUpdate,
-	AgentArtifactPrepare,
-	AgentSourceSelection,
-	AgentMentionTarget,
-	AgentComposerOptions,
-	AgentScheduleCreate,
-	AgentScheduleUpdate,
-	AgentSandboxData,
-	AgentSandboxConfigData,
-	AgentSandboxResources,
-	AgentSandboxResizeData,
-	AgentSandboxOperationData,
-} from 'src/agents.js';
 export type { WorkspaceReference } from 'src/client.js';
 export { PlaybooksSDK } from 'src/client.js';
 export { PlaybooksError } from 'src/error.js';
@@ -67,3 +44,8 @@ export { CustomerArtifacts } from 'src/customer-artifacts.js';
 export type * from 'src/customer-artifacts.js';
 export { Sources } from 'src/sources.js';
 export type * from 'src/sources.js';
+
+export { ManagedAgentConversations, managedAgentRuntime } from 'src/managed-agent-conversations.js';
+export type { ManagedAgentOperationGrant } from 'src/managed-agent-conversations.js';
+
+export type { SiteAgentConnectionBinding, SiteAgentMcpBinding, SiteAgentSettingsUpdate } from 'src/sites.js';

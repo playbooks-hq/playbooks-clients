@@ -18,6 +18,7 @@ class Config:
     api_key: str | None = None
     base_url: str = "https://api.playbooks.ai"
     workspace: str | None = None
+    agent_subject: str | None = None
 
     def url(self, path: str) -> str:
         base = urlsplit(self.base_url)
@@ -41,6 +42,8 @@ class Config:
             headers["authorization"] = self.api_key
         if self.workspace:
             headers["workspace"] = self.workspace
+        if self.agent_subject:
+            headers["Playbooks-Agent-Subject"] = self.agent_subject
         return headers
 
 

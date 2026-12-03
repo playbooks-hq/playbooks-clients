@@ -1,253 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { PlaybooksSDK } from "../packages/sdk/dist/index.js";
+import {
+  managedAgentRuntime,
+  PlaybooksSDK,
+} from "../packages/sdk/dist/index.js";
 
-test("Agent access SDK preserves runtime authentication, revisions, and association independence", async (t) => {
-  const requests: {
-    url: string;
-    method: string;
-    headers: Headers;
-    body: any;
-  }[] = [];
-  const state = {
-    revision: 8,
-    grants: [
-      {
-        kind: "site" as const,
-        resourceId: "site-one",
-        role: "editor" as const,
-      },
-    ],
-  };
-  t.mock.method(globalThis, "fetch", async (url: URL, options: RequestInit) => {
-    requests.push({
-      url: String(url),
-      method: options.method || "GET",
-      headers: new Headers(options.headers),
-      body: options.body ? JSON.parse(String(options.body)) : null,
-    });
-    return Response.json({ data: state });
-  });
+test("SDK no longer exposes standalone Agent discovery or creation", () => {
   const sdk = new PlaybooksSDK({
     baseUrl: "http://localhost:9140",
-    apiKey: "runtime-fixture",
+    apiKey: "authorized-fixture",
   });
-  const agents = sdk.workspaces.reference("workspace-one").agents;
-  const agent = agents.reference("agent-one");
-  const access = await agent.applicationGrants.get();
-  assert.equal(access.revision, state.revision);
-  assert.deepEqual(access.grants, state.grants);
-  await agent.applicationGrants.update(state);
-  await agent.applicationGrants.remove("site", "site-one", 8);
-  assert.deepEqual(
-    requests.map((r) => r.method),
-    ["GET", "PUT", "DELETE"],
+  assert.equal("agents" in sdk.workspaces.reference("workspace-one"), false);
+  assert.throws(
+    () => sdk.resourceSharing("workspace-one", "agents" as never, "agent-one"),
+    /chats or projects/,
   );
-  assert.equal(
-    requests[2].url,
-    "http://localhost:9140/agents/agent-one/application-grants/site/site-one",
+  assert.throws(
+    () => sdk.templates.list({ kind: "agent" as never }),
+    /current Template kind/,
   );
-  assert.deepEqual(requests[1].body, state);
-  assert.deepEqual(requests[2].body, { revision: 8 });
-  for (const request of requests) {
-    assert.equal(request.headers.get("authorization"), "runtime-fixture");
-    assert.equal(request.headers.get("workspace"), "workspace-one");
-    assert(!request.url.includes("integration"));
-    assert(!request.headers.has("x-agent-application"));
-  }
-});
-
-test("Agent association filtering never implies a grant mutation", async (t) => {
-  const calls: { url: string; method: string }[] = [];
-  t.mock.method(globalThis, "fetch", async (url: URL, options: RequestInit) => {
-    calls.push({ url: String(url), method: options.method || "GET" });
-    return Response.json({ data: [], meta: { page: 0, hasMore: false } });
-  });
-  const sdk = new PlaybooksSDK({
-    baseUrl: "http://localhost:9140",
-    apiKey: "runtime-fixture",
-  });
-  await sdk.workspaces
-    .reference("workspace-one")
-    .agents.list({ association: "project" });
-  assert.deepEqual(calls, [
-    { url: "http://localhost:9140/agents?association=project", method: "GET" },
-  ]);
-});
-
-test("Agent Site references and static Site source actions preserve the Agent source tuple", async (t) => {
-  const requests: {
-    url: string;
-    method: string;
-    headers: Headers;
-    body: any;
-  }[] = [];
-  const source = {
-    type: "agent" as const,
-    id: "agent-one",
-    componentKey: null,
-  };
-  const site = {
-    id: "site-one",
-    uuid: "site-one",
-    workspaceUuid: "workspace-one",
-    name: "Agent publication",
-    kind: "static",
-    status: "active",
-    url: null,
-    primaryHostname: null,
-    defaultHostname: "site-one.test",
-    defaultUrl: "https://site-one.test",
-    createdAt: null,
-    updatedAt: null,
-    source,
-    currentRelease: null,
-    latestRelease: null,
-    health: { observedState: null, error: null },
-    access: { role: "admin" },
-    capabilities: { canView: true, canManage: true, canRelease: true },
-    config: {},
-  };
-  const release = {
-    uuid: "release-one",
-    status: "pending",
-    sourceType: "agent",
-    sourceUuid: "agent-one",
-    sourceRevision: "agent-revision-one",
-    componentKey: "landing",
-  };
-  t.mock.method(globalThis, "fetch", async (url: URL, options: RequestInit) => {
-    requests.push({
-      url: String(url),
-      method: options.method || "GET",
-      headers: new Headers(options.headers),
-      body: options.body ? JSON.parse(String(options.body)) : null,
-    });
-    const path = new URL(String(url)).pathname;
-    if (path === "/workspace")
-      return Response.json({
-        data: { id: 7, uuid: "workspace-one", name: "Test Workspace" },
-      });
-    if (path === "/sites" && options.method === "POST")
-      return Response.json({ data: site });
-    if (path === "/sites/site-one/source" && options.method === "PUT")
-      return Response.json({ data: site });
-    if (path === "/sites/site-one/releases" && options.method === "POST")
-      return Response.json({ data: release });
-    if (path === "/agents/agent-one/sites")
-      return Response.json({ data: [site], meta: { page: 0, hasMore: false } });
-    throw Error(
-      `Unexpected Agent Site SDK request: ${options.method || "GET"} ${path}`,
-    );
-  });
-
-  const sdk = new PlaybooksSDK({
-    baseUrl: "http://localhost:9140",
-    apiKey: "runtime-fixture",
-  });
-  const workspace = await sdk.workspaces.get("workspace-one");
-  const created = await workspace.sites.create({
-    name: "Agent publication",
-    kind: "static",
-    source,
-  });
-  await created.sourceConnection.connect(source, null);
-  const sites = await sdk.workspaces
-    .reference("workspace-one")
-    .agents.reference("agent-one")
-    .sites.list();
-  assert.equal(sites.data[0].uuid, "site-one");
-  assert.deepEqual(sites.data[0].source, source);
-  const released = await created.releases.create({
-    expectedSource: source,
-    sourceRevision: "agent-revision-one",
-    componentKey: "landing",
-    expectedCurrentReleaseId: null,
-    expectedConfigRevision: "site-config-one",
-    requestId: "publish-request-one",
-  });
-  assert.equal(released.sourceType, "agent");
-
-  const create = requests.find(
-    (request) => request.url.endsWith("/sites") && request.method === "POST",
-  );
-  const connect = requests.find((request) =>
-    request.url.endsWith("/sites/site-one/source"),
-  );
-  const publish = requests.find((request) =>
-    request.url.endsWith("/sites/site-one/releases"),
-  );
-  assert.deepEqual(create?.body.source, source);
-  assert.deepEqual(connect?.body, { source, expectedSource: null });
-  assert.deepEqual(publish?.body, {
-    expectedSource: source,
-    sourceRevision: "agent-revision-one",
-    componentKey: "landing",
-    expectedCurrentReleaseId: null,
-    expectedConfigRevision: "site-config-one",
-    requestId: "publish-request-one",
-  });
-  for (const request of requests) {
-    assert.equal(request.headers.get("authorization"), "runtime-fixture");
-    assert.equal(request.headers.get("workspace"), "workspace-one");
-  }
-});
-
-test("Agent Utility keeps conversation scope and pagination without invoking work", async (t) => {
-  const requests: { url: URL; method: string; headers: Headers }[] = [];
-  t.mock.method(globalThis, "fetch", async (url: URL, options: RequestInit) => {
-    const parsed = new URL(String(url));
-    requests.push({
-      url: parsed,
-      method: options.method || "GET",
-      headers: new Headers(options.headers),
-    });
-    return Response.json(
-      parsed.searchParams.has("kind")
-        ? {
-            data: [
-              {
-                id: "file-one",
-                label: "Brief.md",
-                activityAt: "2026-11-07T12:00:00Z",
-              },
-            ],
-            meta: { page: 1, pageSize: 3, total: 4 },
-          }
-        : { data: { plan: false, outputs: [], sourceItems: [] } },
-    );
-  });
-  const sdk = new PlaybooksSDK({
-    baseUrl: "http://localhost:9140",
-    apiKey: "runtime-fixture",
-  });
-  const agent = sdk.workspaces
-    .reference("workspace-one")
-    .agents.reference("agent-one");
-  const summary = await agent.conversations.utility("conversation-one");
-  assert.deepEqual(summary.outputs, []);
-  const list = await agent.conversations.utilityItems("conversation-one", {
-    kind: "files",
-    page: 1,
-    pageSize: 3,
-    search: "Brief",
-  });
-  assert.equal(list.data[0].label, "Brief.md");
-  assert.ok(list.meta);
-  assert.equal(list.meta.page, 1);
-  for (const request of requests) {
-    assert.equal(
-      request.url.pathname,
-      "/agents/agent-one/conversations/conversation-one/utility",
-    );
-    assert.equal(request.method, "GET");
-    assert.equal(request.headers.get("workspace"), "workspace-one");
-    assert.equal(request.headers.get("authorization"), "runtime-fixture");
-  }
-  assert.equal(requests[1].url.searchParams.get("kind"), "files");
-  assert.equal(requests[1].url.searchParams.get("page"), "1");
-  assert.equal(requests[1].url.searchParams.get("search"), "Brief");
 });
 
 test("Worker operations retain exact Workspace and conversation scope", async (t) => {
@@ -279,15 +51,14 @@ test("Worker operations retain exact Workspace and conversation scope", async (t
     apiKey: "controlled",
   }).workspaces.reference("workspace-one");
   const chat = workspace.chats.workers("chat-one");
-  const agent = workspace.agents.reference("agent-one");
-  assert(!("subagents" in agent));
+  assert(!("subagents" in chat));
   await chat.list({ conversationId: 31 });
   await chat.create({
     conversationId: 31,
     idempotencyKey: "worker-key",
     name: "Research",
   });
-  await agent.workers.cancelTask("worker-one", "task-one", 32);
+  await chat.cancelTask("worker-one", "task-one", 32);
   assert.deepEqual(calls, [
     { path: "/chats/chat-one/workers", method: "GET", query: "31", body: null },
     {
@@ -301,10 +72,250 @@ test("Worker operations retain exact Workspace and conversation scope", async (t
       },
     },
     {
-      path: "/agents/agent-one/workers/worker-one/tasks/task-one/cancel",
+      path: "/chats/chat-one/workers/worker-one/tasks/task-one/cancel",
       method: "POST",
       query: null,
       body: { conversationId: 32 },
+    },
+  ]);
+});
+
+test("Managed runtime subject, result, retry, and attachment requests are scoped to one caller", async (t) => {
+  const requests: {
+    path: string;
+    headers: Headers;
+    method: string | undefined;
+    data: unknown;
+  }[] = [];
+  t.mock.method(globalThis, "fetch", async (url: URL, options: RequestInit) => {
+    requests.push({
+      path: url.pathname,
+      headers: new Headers(options.headers),
+      method: options.method,
+      data: options.body ? JSON.parse(String(options.body)) : null,
+    });
+    if (url.pathname.endsWith("/download"))
+      return new Response("owner attachment");
+    if (url.pathname.endsWith("/executions/55"))
+      return Response.json({
+        data: { id: 55, status: "completed", payer: { workspaceId: 717 } },
+      });
+    return Response.json({ data: { execution: { id: 55 } } });
+  });
+  const options = {
+    baseUrl: "http://localhost:9140",
+    apiKey: "pb_agt_test_fixture",
+  };
+  assert.throws(
+    () => managedAgentRuntime({ ...options, subject: "" }, "managed-agent"),
+    /subject/,
+  );
+  assert.throws(
+    () =>
+      managedAgentRuntime(
+        { ...options, apiKey: "pb_app_test_fixture", subject: "customer:one" },
+        "managed-agent",
+      ),
+    /credential/,
+  );
+  const a = managedAgentRuntime(
+    { ...options, subject: "customer:one" },
+    "managed-agent",
+  );
+  const b = managedAgentRuntime(
+    { ...options, subject: "customer:two" },
+    "managed-agent",
+  );
+  assert.equal("workers" in a, false);
+  const operationGrant = {
+    capability: "commerce-bigcommerce-orders",
+    operation: "get_order",
+    args: { orderId: "123", customerId: "456" },
+  };
+  const payload = {
+    text: "Read my order.",
+    operationGrant,
+    idempotencyKey: "acceptance-key",
+  };
+  await a.send("own-conversation", payload);
+  await b.send("other-conversation", payload);
+  assert.equal((await a.execution(55)).toJSON().status, "completed");
+  await a.retry("own-conversation", 55);
+  await a.continueFunding("own-conversation", 56, 2);
+  await a.uploadAttachment("own-conversation", {
+    name: "order.txt",
+    mimeType: "text/plain",
+    bytes: Buffer.from("fixture"),
+    idempotencyKey: "upload-key",
+  });
+  assert.equal(
+    (await a.attachment("own-conversation", 2)).toString(),
+    "owner attachment",
+  );
+  assert.deepEqual(
+    requests.map((request) => request.path),
+    [
+      "/agents/managed-agent/conversations/own-conversation/messages",
+      "/agents/managed-agent/conversations/other-conversation/messages",
+      "/agents/managed-agent/executions/55",
+      "/agents/managed-agent/conversations/own-conversation/executions/55/retry",
+      "/agents/managed-agent/conversations/own-conversation/executions/56/continue",
+      "/agents/managed-agent/conversations/own-conversation/attachments/uploads",
+      "/agents/managed-agent/conversations/own-conversation/attachments/2/download",
+    ],
+  );
+  assert.deepEqual(
+    requests.map((request) => request.headers.get("Playbooks-Agent-Subject")),
+    [
+      "customer:one",
+      "customer:two",
+      "customer:one",
+      "customer:one",
+      "customer:one",
+      "customer:one",
+      "customer:one",
+    ],
+  );
+  assert.equal(requests[0].headers.get("Idempotency-Key"), "acceptance-key");
+  assert.deepEqual(requests[0].data, { text: payload.text, operationGrant });
+  assert.deepEqual(requests[4].data, { dispatchGeneration: 2 });
+  assert.equal(requests[5].headers.get("Idempotency-Key"), "upload-key");
+  assert.deepEqual(requests[5].data, {
+    name: "order.txt",
+    mimeType: "text/plain",
+    contentBase64: "Zml4dHVyZQ==",
+  });
+});
+
+test("Site Agent settings override and restore only the selected environment", async (t) => {
+  const draftPath = "/sites/site-one/agents/agent-one/mcp-bindings";
+  const settingsPath = "/sites/site-one/agents/agent-one";
+  const releasedRevision = 11;
+  let settingsRevision = 0;
+  let enabled = true;
+  let bindings: { capability: string; connectorId: number }[] = [];
+  const mutations: unknown[] = [];
+  t.mock.method(globalThis, "fetch", async (url: URL, options: RequestInit) => {
+    const target = new URL(url);
+    assert.equal(
+      new Headers(options.headers).get("workspace"),
+      "workspace-one",
+    );
+    if (target.pathname === "/workspace")
+      return Response.json({ data: { uuid: "workspace-one" } });
+    if (target.pathname === "/sites/site-one")
+      return Response.json({ data: { uuid: "site-one" } });
+    if (target.pathname === draftPath) {
+      assert.equal(target.searchParams.get("preparation"), "draft");
+      return Response.json({
+        data: {
+          sourceRevision: 15,
+          settingsRevision,
+          requirements: [],
+          options: [],
+        },
+      });
+    }
+    assert.equal(target.pathname, settingsPath);
+    if (options.method === "PATCH") {
+      const body = JSON.parse(String(options.body));
+      if (body.expectedRevision !== settingsRevision)
+        return Response.json(
+          { error: { description: "Site Agent settings changed." } },
+          { status: 409 },
+        );
+      mutations.push(body);
+      if (body.preparation === "draft") {
+        assert.equal(body.expectedSourceRevision, 15);
+        settingsRevision++;
+        return Response.json({
+          data: { sourceRevision: 15, settingsRevision },
+        });
+      }
+      if (body.enabled !== undefined) enabled = body.enabled;
+      if (body.bindings) bindings = body.bindings;
+      settingsRevision++;
+    }
+    return Response.json({
+      data: {
+        uuid: "agent-one",
+        revision: releasedRevision,
+        settingsRevision,
+        enabled,
+        bindings,
+      },
+    });
+  });
+
+  const sdk = new PlaybooksSDK({
+    baseUrl: "http://localhost:9140",
+    apiKey: "authorized-fixture",
+  });
+  const site = await (
+    await sdk.workspaces.get("workspace-one")
+  ).sites.get("site-one");
+  const before = (await site.agents.get("agent-one")).toJSON();
+  const override = {
+    capability: "commerce-bigcommerce-orders",
+    connectorId: 22,
+  };
+  await site.agents.update("agent-one", {
+    expectedRevision: Number(before.settingsRevision),
+    enabled: false,
+    bindings: [override],
+  });
+  const changed = (await site.agents.get("agent-one")).toJSON();
+  assert.equal(changed.revision, releasedRevision);
+  assert.equal(changed.settingsRevision, 1);
+  assert.equal(changed.enabled, false);
+  assert.deepEqual(changed.bindings, [override]);
+  await site.agents.update("agent-one", {
+    expectedRevision: Number(changed.settingsRevision),
+    enabled: true,
+    bindings: [],
+  });
+  await assert.rejects(
+    site.agents.update("agent-one", {
+      expectedRevision: Number(changed.settingsRevision),
+      bindings: [override],
+    }),
+    { status: 409 },
+  );
+  const restored = (await site.agents.get("agent-one")).toJSON();
+  assert.equal(restored.revision, releasedRevision);
+  assert.equal(restored.settingsRevision, 2);
+  assert.equal(restored.enabled, true);
+  assert.deepEqual(restored.bindings, []);
+  const draft = (
+    await site.agents.mcpBindings("agent-one", { preparation: "draft" })
+  ).toJSON();
+  assert.equal(draft.sourceRevision, 15);
+  await site.agents.update("agent-one", {
+    preparation: "draft",
+    expectedRevision: Number(draft.settingsRevision),
+    expectedSourceRevision: Number(draft.sourceRevision),
+    mcpBindings: [
+      {
+        requirement: "Orders",
+        source: "approved-profile",
+        operations: ["get_order"],
+      },
+    ],
+  });
+  assert.deepEqual(mutations, [
+    { expectedRevision: 0, enabled: false, bindings: [override] },
+    { expectedRevision: 1, enabled: true, bindings: [] },
+    {
+      preparation: "draft",
+      expectedRevision: 2,
+      expectedSourceRevision: 15,
+      mcpBindings: [
+        {
+          requirement: "Orders",
+          source: "approved-profile",
+          operations: ["get_order"],
+        },
+      ],
     },
   ]);
 });

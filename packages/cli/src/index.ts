@@ -4,7 +4,6 @@ import path from 'node:path';
 import { version } from 'package.json';
 import sade from 'sade';
 import {
-	agent,
 	auth,
 	categories,
 	collections,
@@ -17,6 +16,7 @@ import {
 	workspace,
 } from 'src/commands';
 import { artifactOperation, contentOwners, sourceOperation } from 'src/commands/content';
+import { managedAgentConversation } from 'src/commands/managed-agent-conversation';
 import { resourceAccess, sharedResources } from 'src/commands/resource-access';
 import { workerOperation } from 'src/commands/worker';
 import { readChatConversation } from 'src/commands/workspace/chats';
@@ -37,12 +37,45 @@ cli.option('--select', 'Select comma-separated output fields; unavailable for st
 cli
 	.command('shared resources')
 	.describe('List accepted external resource grants across Workspaces.')
-	.option('--type', 'all, chats, agents, or projects.')
+	.option('--type', 'all, chats, or projects.')
 	.option('--q', 'Search resource and Workspace names.')
 	.option('--workspace-uuid', 'Narrow results to an owning Workspace UUID.')
 	.option('--limit', 'Page size (1-100).')
 	.option('--cursor', 'Continuation cursor.')
 	.action(run(sharedResources));
+
+for (const kind of ['project', 'site'] as const) {
+	cli
+		.command(`${kind} agent conversation`)
+		.describe('List scoped builder conversations in the selected environment.')
+		.option(`--${kind}`, 'Exact environment UUID.')
+		.option('--agent', 'Agent UUID.')
+		.option('--workspace', 'Owning Workspace UUID.')
+		.action(run(managedAgentConversation(kind, 'list')));
+	for (const [operation, description] of [
+		['list', 'List your scoped builder conversations.'],
+		['create', 'Create a scoped builder conversation.'],
+		['get', 'Read one scoped builder conversation.'],
+		['messages', 'Read messages in one scoped builder conversation.'],
+		['send', 'Send a message to one scoped builder conversation.'],
+		['result', 'Read the execution result and usage attribution.'],
+		['cancel', 'Cancel an execution in one scoped builder conversation.'],
+		['retry', 'Retry a permitted execution in one scoped builder conversation.'],
+	] as const) {
+		const command = cli
+			.command(`${kind} agent conversation ${operation}`)
+			.describe(description)
+			.option(`--${kind}`, 'Exact environment UUID.')
+			.option('--agent', 'Agent UUID.')
+			.option('--workspace', 'Owning Workspace UUID.');
+		if (['get', 'messages', 'send', 'cancel', 'retry'].includes(operation))
+			command.option('--conversation', 'Scoped conversation UUID.');
+		if (['result', 'cancel', 'retry'].includes(operation)) command.option('--execution', 'Execution identifier.');
+		if (['create', 'send'].includes(operation)) command.option('--data', 'JSON object or - for stdin.');
+		if (['send', 'cancel', 'retry'].includes(operation)) command.option('--yes', 'Confirm this operation.', false);
+		command.action(run(managedAgentConversation(kind, operation)));
+	}
+}
 
 for (const [name, description, operation] of [
 	['members', 'List direct resource grants.', 'members'],
@@ -59,7 +92,7 @@ for (const [name, description, operation] of [
 		.command(`resource ${name}`)
 		.describe(description)
 		.option('--workspace', 'Owning Workspace UUID; defaults to saved workspace.')
-		.option('--kind', 'chats, agents, or projects.')
+		.option('--kind', 'chats or projects.')
 		.option('--resource', 'Resource UUID.');
 	if (['grant', 'update-grant', 'revoke'].includes(operation))
 		command.option('--member', 'User UUID, or numeric Project collaborator ID for update/revoke.');
@@ -78,13 +111,6 @@ for (const { owner, command: prefix } of contentOwners) {
 		['download', 'Return exact Source bytes as Base64.'],
 		['copy-target', 'Review the current File system destination and revision.'],
 		['copy-to-file-system', 'Copy the exact Source version to a new path in the reviewed File system.'],
-		...(owner === 'agent'
-			? [
-					['rename', 'Rename an Agent Source using its expected current name.'],
-					['duplicate', 'Duplicate an Agent Source using a stable request ID.'],
-					['delete', 'Delete an Agent Source using its expected current name.'],
-				]
-			: []),
 	] as const;
 	for (const [operation, description] of sourceOperations) {
 		const name =
@@ -112,12 +138,7 @@ for (const { owner, command: prefix } of contentOwners) {
 		if (operation === 'copy-to-file-system') {
 			const branch = owner === 'project' ? ', expectedBranchId from copy-target' : '';
 			command.option('--data', `JSON revision, path${branch}, and optional activityConversationId, or - for stdin.`);
-		} else if (['rename', 'duplicate', 'delete'].includes(operation))
-			command.option(
-				'--data',
-				'JSON expectedName and optional activityConversationId. Rename and duplicate also use name, and duplicate uses requestId.',
-			);
-		if (operation === 'delete') command.option('--yes', 'Confirm Source deletion.', false);
+		}
 		command.action(run(sourceOperation(owner, operation)));
 	}
 
@@ -128,14 +149,10 @@ for (const { owner, command: prefix } of contentOwners) {
 		['export', 'Return saved Artifact bytes as Base64.'],
 		['prepare', 'Prepare an Artifact from explicitly selected saved content.'],
 		['update', 'Update supported Artifact metadata.'],
-		...(owner === 'agent'
-			? [['delete', 'Delete a retained Agent Artifact.']]
-			: [
-					['open', 'Request access to the selected Artifact version.'],
-					['preview', 'Return preview HTML for the selected Artifact version.'],
-					['download', 'Return saved Artifact bytes as Base64.'],
-					['register', 'Register an Artifact from a reviewed origin and exact editing source or Source receipt.'],
-				]),
+		['open', 'Request the authorized viewing link.'],
+		['preview', 'Return preview HTML for the selected version.'],
+		['download', 'Return saved Artifact bytes as Base64.'],
+		['register', 'Register reviewed saved content as an Artifact.'],
 	] as const;
 	for (const [operation, description] of artifactOperations) {
 		const name =
@@ -156,25 +173,10 @@ for (const { owner, command: prefix } of contentOwners) {
 			command.option('--version', 'Exact Artifact version ID; defaults to current.');
 			checkpointCommands.add(name);
 		}
-		if (['register', 'prepare', 'update', 'delete'].includes(operation))
+		if (['register', 'prepare', 'update'].includes(operation))
 			command.option('--data', 'Reviewed JSON for this Artifact operation, or - for stdin.');
-		if (operation === 'delete') command.option('--yes', 'Confirm Artifact deletion.', false);
 		command.action(run(artifactOperation(owner, operation)));
 	}
-}
-
-for (const operation of ['read', 'unread'] as const) {
-	const command = cli
-		.command(`agent conversation ${operation}`)
-		.describe(`Mark the selected Agent conversation ${operation}.`)
-		.option('--workspace', 'Owning Workspace UUID; defaults to saved workspace.')
-		.option('--agent', 'Agent UUID.')
-		.option('--conversation', 'Conversation UUID.');
-	if (operation === 'read')
-		command
-			.option('--through-message-id', 'Last reviewed message ID; use zero for empty history.')
-			.option('--observed-at', 'readObservedAt from the loaded conversation history.');
-	command.action(run(options => agent.readConversation(options, operation)));
 }
 
 cli
@@ -192,33 +194,6 @@ cli
 	.option('--observed-at', 'readObservedAt from the loaded conversation history.')
 	.action(run(readChatConversation));
 
-cli
-	.command('agent plan')
-	.describe('Agent Plan commands: get, source, create, or revise.')
-	.action(() => cli.help('agent plan'));
-
-for (const [operation, description] of [
-	['get', 'Read a conversation-owned Agent Plan.'],
-	['source', 'Read Plan source from a conversation message part.'],
-	['create', 'Create an Agent conversation Plan.'],
-	['revise', 'Revise an Agent conversation Plan using its expected revision.'],
-] as const) {
-	const command = cli
-		.command(`agent plan ${operation}`)
-		.describe(description)
-		.option('--workspace', 'Owning Workspace UUID; defaults to saved workspace.')
-		.option('--agent', 'Agent UUID.')
-		.option('--conversation', 'Conversation UUID.');
-	if (operation === 'get' || operation === 'revise')
-		command.option('--plan', 'Plan UUID; omit on get for the current Plan.');
-	if (operation === 'get') command.option('--revision', 'Exact Plan revision ID.');
-	if (operation === 'source')
-		command.option('--message', 'Source message ID.').option('--part', 'Exact message part ID.');
-	if (operation === 'create') command.option('--data', 'JSON title and content, or - for stdin.');
-	if (operation === 'revise') command.option('--data', 'JSON expected revision and content, or - for stdin.');
-	command.action(run(agent.conversationPlan(operation)));
-}
-
 for (const operation of ['unpublish', 'archive', 'restore', 'delete'] as const) {
 	cli
 		.command(`workspace template ${operation}`)
@@ -230,474 +205,15 @@ for (const operation of ['unpublish', 'archive', 'restore', 'delete'] as const) 
 		.action(run(templateLifecycle(operation)));
 }
 
-// Managed Agents
-cli
-	.command('agents')
-	.describe('List managed Agents.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--query', 'Search by name.')
-	.option('--status', 'Status filter.')
-	.option('--association', 'unassociated, project, or site.')
-	.option('--page', 'Zero-based page.')
-	.option('--page-size', 'Page size.')
-	.action(run(agent.listAgents));
-
-cli
-	.command('agent')
-	.describe('Inspect an Agent.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.action(run(agent.getAgent));
-
-cli
-	.command('agent sandbox')
-	.describe('Inspect the Agent Sandbox allocation and available actions.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.action(run(agent.getSandbox));
-
-cli
-	.command('agent sandbox config')
-	.describe('Inspect Agent Sandbox resources and resize status with management access.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.action(run(agent.getSandboxConfig));
-
-cli
-	.command('agent sandbox configure')
-	.describe('Request Agent Sandbox resources with the current version and a stable idempotency key.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--data', 'JSON expectedVersionId, resources, and idempotencyKey, or - for stdin.')
-	.action(run(agent.configureSandbox));
-
-cli
-	.command('agent sandbox operation')
-	.describe('Inspect a retained Agent Sandbox command receipt and captured output.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--operation', 'Command operation UUID.')
-	.action(run(agent.getSandboxOperation));
-
-cli
-	.command('agent sandbox action')
-	.describe('Start, stop, reset, or remove the Agent Sandbox using a stable idempotency key.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--data', 'JSON operation and idempotencyKey, or - for stdin.')
-	.option('--yes', 'Confirm reset or removal.', false)
-	.action(run(agent.sandboxAction));
-
-cli
-	.command('agent create')
-	.describe('Create a Workspace-owned Agent.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--data', 'JSON object or - for stdin.')
-	.action(run(agent.createAgent));
-
-cli
-	.command('agent update')
-	.describe('Update Agent configuration.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.action(run(agent.updateAgent));
-
-cli
-	.command('agent archive')
-	.describe('Archive an Agent.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.action(run(agent.archiveAgent));
-
-cli
-	.command('agent restore')
-	.describe('Restore an Agent.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.action(run(agent.restoreAgent));
-
-cli
-	.command('agent delete')
-	.describe('Delete an Agent.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.option('--yes', 'Confirm this operation.', false)
-	.action(run(agent.deleteAgent));
-
-cli
-	.command('agent conversations')
-	.describe('List Agent conversations.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--page', 'Zero-based page.')
-	.option('--page-size', 'Page size.')
-	.action(run(agent.listConversations));
-
-cli
-	.command('agent conversation create')
-	.describe('Create an empty Agent conversation.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.action(run(agent.createConversation));
-
-cli
-	.command('agent conversation')
-	.describe('Inspect an Agent conversation.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--conversation', 'Conversation UUID.')
-	.action(run(agent.getConversation));
-
-cli
-	.command('agent conversation messages')
-	.describe('Read Agent conversation history.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--conversation', 'Conversation UUID.')
-	.option('--cursor', 'History cursor.')
-	.action(run(agent.conversationMessages));
-
-cli
-	.command('agent conversation stream')
-	.describe('Follow Agent conversation snapshots and cursor events as NDJSON without starting execution.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--conversation', 'Conversation UUID.')
-	.option('--timeout', 'Total stream duration in seconds; defaults to 1800.')
-	.example(
-		'agent conversation stream --agent 01234567-89ab-cdef-0123-456789abcdef --conversation 01234567-89ab-cdef-0123-456789abcdef',
-	)
-	.action(run(agent.streamConversation));
-
-cli
-	.command('agent conversation send')
-	.describe('Send a message to an Agent.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--conversation', 'Conversation UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.option('--yes', 'Confirm execution.', false)
-	.action(run(agent.sendMessage));
-
-cli
-	.command('agent conversation message')
-	.describe('Manage one queued Agent conversation message.')
-	.action(() => cli.help('agent conversation message'));
-
-cli
-	.command('agent conversation message update')
-	.describe('Edit a pending queued Agent message using its current edit revision.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--conversation', 'Conversation UUID.')
-	.option('--message', 'Numeric message identifier.')
-	.option('--data', 'JSON object or - for stdin.')
-	.action(run(agent.editQueuedMessage));
-
-cli
-	.command('agent conversation message delete')
-	.describe('Cancel a queued Agent message; retains message history.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--conversation', 'Conversation UUID.')
-	.option('--message', 'Numeric message identifier.')
-	.option('--yes', 'Confirm cancellation.', false)
-	.action(run(agent.deleteQueuedMessage));
-
-cli
-	.command('agent executions')
-	.describe('List Agent execution metadata.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--page', 'Zero-based page.')
-	.option('--page-size', 'Page size.')
-	.action(run(agent.listExecutions));
-
-cli
-	.command('agent execution')
-	.describe('Inspect an authorized Agent execution.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--execution', 'Execution ID.')
-	.action(run(agent.getExecution));
-
-cli
-	.command('agent execution tool')
-	.describe('Inspect authorized evidence for an Agent execution tool part.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--execution', 'Execution ID.')
-	.option('--part', 'Exact tool part ID.')
-	.action(run(agent.getExecutionToolEvidence));
-
-cli
-	.command('agent invoke')
-	.describe('Invoke an Agent.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.option('--yes', 'Confirm this operation.', false)
-	.action(run(agent.invokeAgent));
-
-cli
-	.command('agent schedules')
-	.describe('List Agent schedules.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--page', 'Zero-based page.')
-	.option('--page-size', 'Page size.')
-	.action(run(agent.listSchedules));
-
-cli
-	.command('agent schedule occurrences')
-	.describe('List an Agent schedule’s retained occurrences.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--schedule', 'Schedule UUID.')
-	.option('--page', 'Zero-based page.')
-	.option('--page-size', 'Page size.')
-	.action(run(agent.listScheduleOccurrences));
-
-cli
-	.command('agent schedule create')
-	.describe('Create an Agent schedule.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.action(run(agent.createSchedule));
-
-cli
-	.command('agent schedule update')
-	.describe('Update an Agent schedule.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--schedule', 'Schedule UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.action(run(agent.updateSchedule));
-
-cli
-	.command('agent schedule delete')
-	.describe('Delete an Agent schedule and stop future occurrences.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--schedule', 'Schedule UUID.')
-	.option('--data', 'JSON object with the current revision, or - for stdin.')
-	.option('--yes', 'Confirm schedule deletion.', false)
-	.action(run(agent.deleteSchedule));
-
-cli
-	.command('agent usage')
-	.describe('Inspect Agent usage.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.action(run(agent.getUsage));
-
-cli
-	.command('agent applications')
-	.describe('List Agent application roles.')
-	.option('--workspace', 'Workspace UUID.')
-	.option('--agent', 'Agent UUID.')
-	.action(run(agent.listApplicationGrants));
-cli
-	.command('agent application candidates')
-	.describe('List assignable applications.')
-	.option('--workspace', 'Workspace UUID.')
-	.option('--agent', 'Agent UUID.')
-	.option('--kind', 'project or site.')
-	.option('--query', 'Search applications.')
-	.action(run(agent.listApplicationGrantCandidates));
-cli
-	.command('agent applications update')
-	.describe('Replace application roles with a revision check.')
-	.option('--workspace', 'Workspace UUID.')
-	.option('--agent', 'Agent UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.option('--yes', 'Confirm access changes.', false)
-	.action(run(agent.updateApplicationGrants));
-cli
-	.command('agent application remove')
-	.describe('Revoke application access.')
-	.option('--workspace', 'Workspace UUID.')
-	.option('--agent', 'Agent UUID.')
-	.option('--kind', 'project or site.')
-	.option('--resource', 'Project or Site UUID.')
-	.option('--data', 'JSON with current revision.')
-	.option('--yes', 'Confirm access removal.', false)
-	.action(run(agent.removeApplicationGrant));
-
-cli
-	.command('agent execution cancel')
-	.describe('Cancel an Agent execution.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--execution', 'Execution identifier.')
-	.action(run(agent.cancelExecution));
-
-cli
-	.command('agent budget')
-	.describe('Inspect Agent budget.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.action(run(agent.getBudget));
-
-cli
-	.command('agent budget update')
-	.describe('Update Agent budget.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.action(run(agent.updateBudget));
-
-cli
-	.command('agent credentials')
-	.describe('List Agent credential metadata.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.action(run(agent.listCredentials));
-
-cli
-	.command('agent credential create')
-	.describe('Create an Agent credential.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.option('--yes', 'Confirm this operation.', false)
-	.action(run(agent.createCredential));
-
-cli
-	.command('agent credential revoke')
-	.describe('Revoke an Agent credential.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--credential', 'Credential identifier.')
-	.option('--yes', 'Confirm this operation.', false)
-	.action(run(agent.revokeCredential));
-
-cli
-	.command('agent externals')
-	.describe('List authorized Agent external assignments.')
-	.option('--workspace', 'Explicit Workspace identifier.')
-	.option('--agent', 'Agent UUID.')
-	.action(run(agent.listExternals));
-
-cli
-	.command('agent external options')
-	.describe('List eligible external sources and operations.')
-	.option('--workspace', 'Explicit Workspace identifier.')
-	.option('--agent', 'Agent UUID.')
-	.option('--kind', 'connector, mcp, or browser.')
-	.option('--query', 'Search by name.')
-	.option('--page', 'Zero-based page.')
-	.option('--page-size', 'Page size.')
-	.action(run(agent.listExternalOptions));
-
-cli
-	.command('agent external create')
-	.describe('Authorize explicit external operations.')
-	.option('--workspace', 'Explicit Workspace identifier.')
-	.option('--agent', 'Agent UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.option('--yes', 'Confirm reviewed external permissions.', false)
-	.action(run(agent.createExternal));
-
-cli
-	.command('agent external update')
-	.describe('Update external operation grants.')
-	.option('--workspace', 'Explicit Workspace identifier.')
-	.option('--agent', 'Agent UUID.')
-	.option('--assignment', 'Assignment UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.option('--yes', 'Confirm reviewed external permissions.', false)
-	.action(run(agent.updateExternal));
-
-cli
-	.command('agent external revoke')
-	.describe('Revoke external operation grants.')
-	.option('--workspace', 'Explicit Workspace identifier.')
-	.option('--agent', 'Agent UUID.')
-	.option('--assignment', 'Assignment UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.option('--yes', 'Confirm reviewed external permissions.', false)
-	.action(run(agent.revokeExternal));
-
-cli
-	.command('agent resources')
-	.describe('List assigned Agent resources.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.action(run(agent.listResources));
-
-cli
-	.command('agent resource options')
-	.describe('List resources eligible for Agent assignment.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--kind', 'Skill, design, or file.')
-	.option('--query', 'Search by name.')
-	.option('--page', 'Zero-based page.')
-	.option('--page-size', 'Page size.')
-	.action(run(agent.listResourceOptions));
-
-cli
-	.command('agent resource put')
-	.describe('Assign an Agent resource.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.action(run(agent.putResource));
-
-cli
-	.command('agent resource delete')
-	.describe('Remove an Agent resource.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--kind', 'Kind identifier.')
-	.option('--resource', 'Resource identifier.')
-	.action(run(agent.deleteResource));
-
-cli
-	.command('agent file-system')
-	.describe('Read authorized Agent File system.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.action(run(agent.getFileSystem));
-
-cli
-	.command('agent file-system update')
-	.describe('Update authorized Agent File system.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--data', 'JSON object or - for stdin.')
-	.action(run(agent.updateFileSystem));
-
-cli
-	.command('agent results')
-	.describe('List historical Agent File results.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.action(run(agent.listResults));
-
-cli
-	.command('agent result')
-	.describe('Read an exact historical Agent File result.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.option('--result', 'File result identifier.')
-	.action(run(agent.getResult));
-
 for (const operation of ['list', 'get', 'create', 'update', 'delete', 'tasks', 'cancel-task']) {
 	cli
 		.command(`worker ${operation}`)
-		.describe(`${operation} conversation-owned Workers for a Chat, Agent, or Project.`)
+		.describe(`${operation} conversation-owned Workers for a Chat, Project, or scoped managed Agent builder.`)
 		.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-		.option('--kind', 'Owner kind: chat, agent, or project.')
-		.option('--owner', 'Owner UUID.')
-		.option('--conversation', 'Parent conversation numeric ID.')
+		.option('--kind', 'Owner kind: chat, project, project-agent, or site-agent.')
+		.option('--owner', 'Owner or environment UUID.')
+		.option('--agent', 'Managed Agent UUID for a Project or Site builder.')
+		.option('--conversation', 'Builder conversation UUID or Chat/Project conversation numeric ID.')
 		.option('--worker', 'Worker UUID.')
 		.option('--task', 'Task identifier returned by the task list.')
 		.option('--data', 'JSON object or - for stdin.')
@@ -827,13 +343,6 @@ cli
 	.action(run(site.projectSites));
 
 cli
-	.command('agent sites')
-	.describe('List authorized static Sites sourced from this Agent.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Agent UUID.')
-	.action(run(site.agentSites));
-
-cli
 	.command('workspace chat sites')
 	.describe('List Sites connected to this Chat.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -874,6 +383,36 @@ cli
 	.option('--search', 'Substring filter for listed paths.')
 	.option('--offset', 'Route-list offset (0-10000; default 0).')
 	.action(run(site.getAnalytics));
+
+cli
+	.command('site agent')
+	.describe('Inspect one released Site Agent.')
+	.option('--workspace', 'Owning Workspace UUID.')
+	.option('--site', 'Exact Site UUID.')
+	.option('--agent', 'Exact managed Agent UUID.')
+	.action(run(site.getAgentSettings));
+
+for (const [command, description, handler] of [
+	['settings', 'Read one released Site Agent and its settings revision.', site.getAgentSettings],
+	['settings list', 'List released Site Agents or their unreleased Project draft.', site.listAgentSettings],
+	['settings update', 'Update one Site Agent using the current settings revision.', site.updateAgentSettings],
+	['connection-options', 'List eligible connections for one Site Agent.', site.listAgentConnectionOptions],
+	['mcp-bindings', 'Read released or draft MCP mappings for one Site Agent.', site.getAgentMcpBindings],
+] as const) {
+	const entry = cli
+		.command('site agent ' + command)
+		.describe(description)
+		.option('--workspace', 'Owning Workspace UUID.')
+		.option('--site', 'Exact Site UUID.');
+	if (command !== 'settings list') entry.option('--agent', 'Exact managed Agent UUID.');
+	if (command === 'settings list' || command === 'mcp-bindings')
+		entry.option('--preparation', 'Use draft for the current unreleased source revision.');
+	if (command === 'settings update')
+		entry
+			.option('--data', 'Revision-bound JSON input or - for stdin.')
+			.option('--yes', 'Confirm updates to this Site Agent.', false);
+	entry.action(run(handler));
+}
 
 const siteOperations = [
 	['site agent-access', 'Inspect Site production access to Workspace Agents.', site.getAgentAccess],
@@ -1051,9 +590,8 @@ cli
 	.option('--workspace', 'Workspace UUID for Following; defaults to the selected Workspace.')
 	.option('--include', 'Comma-separated relations: categories, license, stats.')
 	.option('--category', 'One active category UUID from the returned facets.')
-	.option('--kind', 'Template kind: all, project, agent, chat, or workspace.')
+	.option('--kind', 'Template kind: all, project, chat, or workspace.')
 	.example('templates --kind project --view discover')
-	.example('templates --kind agent')
 	.example('templates --kind chat')
 	.action(run(templates.listTemplates));
 
@@ -1204,20 +742,6 @@ cli
 	.action(run(workspace.getProjectTemplateDraft));
 
 cli
-	.command('workspace agent template create')
-	.describe('Create or return a private draft Template for an authorized Agent.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Source Agent UUID.')
-	.action(run(workspace.createAgentTemplate));
-
-cli
-	.command('workspace agent template draft')
-	.describe('Read the owned draft Template for an Agent, if one exists.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--agent', 'Source Agent UUID.')
-	.action(run(workspace.getAgentTemplateDraft));
-
-cli
 	.command('project channels')
 	.describe('Inspect Project channel assignments and readiness.')
 	.option('--workspace', 'Workspace UUID.')
@@ -1352,9 +876,8 @@ cli
 	.option('--sort', 'Sort field:asc|desc; fields: id, name, createdAt, updatedAt.')
 	.option('--include', 'Comma-separated relations: categories, license, stats.')
 	.option('--category', 'Category identifier from categories.')
-	.option('--kind', 'Template kind: project, agent, chat, or workspace.')
+	.option('--kind', 'Template kind: project, chat, or workspace.')
 	.example('workspace templates --category business --kind project')
-	.example('workspace templates --kind agent')
 	.example('workspace templates --kind chat')
 	.action(run(workspace.listTemplates));
 
@@ -1776,8 +1299,7 @@ cli
 	.command('project')
 	.describe('Get a project.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--include', 'Comma-separated relations: type, branches, deploy.')
 	.example('project --project abc --include type')
@@ -1796,8 +1318,7 @@ cli
 	.describe('Update project details.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.example('project update --project abc --data \'{"description":"Customer support app"}\'')
 	.action(run(project.updateProject));
@@ -1806,8 +1327,7 @@ cli
 	.command('project publication')
 	.describe('Inspect publication readiness.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.action(run(project.getPublication));
 
@@ -1815,8 +1335,7 @@ cli
 	.command('project export')
 	.describe('Download project source.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--output', 'New destination file.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.action(run(project.exportProject));
@@ -1825,8 +1344,7 @@ cli
 	.command('project lifecycle')
 	.describe('Inspect lifecycle state and confirmation requirements.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.action(run(project.getProjectLifecycle));
 
@@ -1834,8 +1352,7 @@ cli
 	.command('project archive')
 	.describe('Archive the project.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -1846,8 +1363,7 @@ cli
 	.command('project restore')
 	.describe('Restore the project.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -1858,8 +1374,7 @@ cli
 	.command('project delete')
 	.describe('Permanently delete the project.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -1870,8 +1385,7 @@ cli
 	.command('project open')
 	.describe('Open this resource in Playbooks.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.action(run(project.openProject));
 
@@ -1887,8 +1401,7 @@ cli
 	.command('project collaborator add')
 	.describe('Grant project access to an existing workspace member.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -1899,8 +1412,7 @@ cli
 	.command('project collaborator update')
 	.describe('Update project collaborator access.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--collaborator', 'Collaborator identifier.')
@@ -1913,8 +1425,7 @@ cli
 	.describe('List project collaborators.')
 	.option('--query', 'Search text.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--page', 'Zero-based page.')
 	.option('--page-size', 'Records per page.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -1926,8 +1437,6 @@ cli
 	.describe('List project agents.')
 	.option('--query', 'Search text.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
 	.option('--page', 'Zero-based page.')
 	.option('--page-size', 'Records per page.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -1937,8 +1446,6 @@ cli
 	.command('project agent')
 	.describe('Get a project agent.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
 	.option('--agent', 'Agent identifier.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.action(run(project.getAgent));
@@ -1947,34 +1454,29 @@ cli
 	.command('project agent create')
 	.describe('Create a project agent without starting a run.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.example(
-		'project agent create --project abc --data \'{"name":"Research assistant","creationKey":"unique-creation-key"}\'',
+		'project agent create --project abc --data \'{"name":"Research assistant","idempotencyKey":"unique-creation-key","configuration":{}}\'',
 	)
 	.action(run(project.createAgent));
 
 cli
 	.command('project agent update')
-	.describe('Enable or disable a project agent.')
+	.describe('Update the Agent draft in its Project.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--agent', 'Agent identifier.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.example('project agent update --project abc --agent abc --data \'{"status":"disabled","revision":1}\' --yes')
+	.example('project agent update --project abc --agent abc --data \'{"enabled":false,"expectedRevision":1}\' --yes')
 	.action(run(project.updateAgent));
 
 cli
 	.command('project resources state')
 	.describe('Inspect the project resource selection revision.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.action(run(project.getResourceState));
 
@@ -1982,8 +1484,7 @@ cli
 	.command('project resources update')
 	.describe('Update revision-checked project resource selections.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.example('project resources update --project abc --data \'{"revision":"CURRENT_REVISION","designId":null}\'')
@@ -1993,8 +1494,7 @@ cli
 	.command('project designs')
 	.describe('List project-owned designs.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--query', 'Search text.')
 	.option('--page', 'Zero-based page.')
 	.option('--page-size', 'Records per page.')
@@ -2015,8 +1515,7 @@ cli
 	.command('project design create')
 	.describe('Create a project design from package files.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.example(
@@ -2028,8 +1527,7 @@ cli
 	.command('project design update')
 	.describe('Update a project-owned design.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--design', 'Design identifier.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -2042,8 +1540,7 @@ cli
 	.command('project skills')
 	.describe('List project-owned skills.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--query', 'Search text.')
 	.option('--page', 'Zero-based page.')
 	.option('--page-size', 'Records per page.')
@@ -2064,8 +1561,7 @@ cli
 	.command('project skill create')
 	.describe('Create a project skill from package files.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.example(
@@ -2077,8 +1573,7 @@ cli
 	.command('project skill update')
 	.describe('Update a project-owned skill.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--skill', 'Skill identifier.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -2110,8 +1605,7 @@ cli
 	.command('project settings')
 	.describe('Get project preferences and instructions.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.action(run(project.getProjectPreferences));
 
@@ -2119,8 +1613,7 @@ cli
 	.command('project settings update')
 	.describe('Update project preferences.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.example(
@@ -2132,8 +1625,7 @@ cli
 	.command('project resources')
 	.describe('Inspect project resource assignments.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.action(run(project.getProjectResources));
 
@@ -2141,8 +1633,7 @@ cli
 	.command('project mcps')
 	.describe('List project-owned MCP connections.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--query', 'Search text.')
 	.option('--page', 'Zero-based page.')
 	.option('--page-size', 'Records per page.')
@@ -2155,8 +1646,7 @@ cli
 	.describe('List project connector assignments.')
 	.option('--query', 'Search text.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--page', 'Zero-based page (default 0).')
 	.option('--page-size', 'Records per page (1-100 for operational projects).')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -2170,8 +1660,7 @@ cli
 	.option('--page', 'Zero-based page (default 0).')
 	.option('--page-size', 'Records per page (1-100; default 20).')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--available', 'Include available and inherited resources.', false)
 	.action(run(project.listProjectFiles));
@@ -2188,8 +1677,7 @@ cli
 	.command('project file download')
 	.describe('Download a Project-owned File.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--output', 'New destination file.')
 	.option('--file-id', 'File-id identifier.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -2202,8 +1690,7 @@ cli
 	.option('--name', 'Relative File filename.')
 	.option('--revision', 'Existing file revision when replacing.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.action(run(project.uploadProjectFile));
 
@@ -2211,8 +1698,7 @@ cli
 	.command('project source connect')
 	.describe('Connect a repository; source may be replaced unless preserveSource is supported and selected.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -2225,8 +1711,7 @@ cli
 	.command('project source disconnect')
 	.describe('Disconnect the project repository.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.action(run(project.disconnectSource));
@@ -2235,8 +1720,7 @@ cli
 	.command('project source sync')
 	.describe('Synchronize source using the reviewed Git head.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -2255,8 +1739,7 @@ cli
 	.command('project branch create')
 	.describe('Create a branch from a selected base branch.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.example('project branch create --project abc --data \'{"name":"feature/customer-portal","baseBranch":"main"}\'')
@@ -2274,8 +1757,7 @@ cli
 	.command('project checkpoint rename')
 	.describe('Rename a project checkpoint.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--checkpoint', 'Checkpoint identifier.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -2286,8 +1768,7 @@ cli
 	.command('project checkpoint restore')
 	.describe('Restore a source checkpoint; application data is unchanged.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--checkpoint', 'Checkpoint identifier.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -2297,8 +1778,7 @@ cli
 	.command('project source')
 	.describe('Inspect project source control.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.action(run(project.getSourceStatus));
 
@@ -2307,8 +1787,7 @@ cli
 	.describe('List project branches.')
 	.option('--query', 'Search text.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--page', 'Zero-based page.')
 	.option('--page-size', 'Records per page.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -2320,8 +1799,7 @@ cli
 	.describe('List project checkpoints.')
 	.option('--query', 'Search text.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--page', 'Zero-based page.')
 	.option('--page-size', 'Records per page.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -2331,8 +1809,7 @@ cli
 	.command('project source import')
 	.describe('Replace project source with a zip archive.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--upload', 'Local source zip.')
 	.option('--yes', 'Confirm source replacement.', false)
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -2342,8 +1819,7 @@ cli
 	.command('project sandbox')
 	.describe('Inspect project sandbox configuration and resize status.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.action(run(project.sandboxOperations));
 
@@ -2351,7 +1827,6 @@ cli
 	.command('project sandbox configure')
 	.describe('Configure version-checked Sandbox services, primary service, resources, or network.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--data', 'JSON configuration object, or - to read stdin.')
 	.action(run(project.configureSandbox));
@@ -2368,8 +1843,7 @@ cli
 	.command('project logs')
 	.describe('Read project logs.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--query', 'Search text.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--page-size', 'Records per page (1-100; default 20).')
@@ -2384,8 +1858,7 @@ cli
 	.option('--page', 'Zero-based page (default 0).')
 	.option('--page-size', 'Records per page (1-100; default 20).')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.action(run(project.listSchedules));
 
@@ -2393,8 +1866,7 @@ cli
 	.command('project schedule')
 	.describe('Inspect a saved schedule and its runs.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--schedule', 'Schedule identifier.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.action(run(project.getSchedule));
@@ -2404,8 +1876,7 @@ cli
 	.describe('Create a self-contained scheduled message.')
 	.option('--yes', 'Confirm enabling scheduled execution.', false)
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.example(
@@ -2417,8 +1888,7 @@ cli
 	.command('project schedule update')
 	.describe('Update a scheduled message atomically.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--schedule', 'Schedule identifier.')
@@ -2430,8 +1900,7 @@ cli
 	.command('project schedule delete')
 	.describe('Delete a saved scheduled message; retain execution history.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--schedule', 'Schedule identifier.')
@@ -2444,8 +1913,7 @@ cli
 	.option('--data', 'JSON object containing revision and a stable requestKey; reuse for retries.')
 	.describe('Run saved work now; may send notifications, change external systems, and incur usage charges.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--schedule', 'Schedule identifier.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -2455,7 +1923,6 @@ cli
 	.command('project schedule runs')
 	.describe('Read scheduled-message runs.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project.')
 	.option('--target-test', 'Test UUID under this Project.')
 	.option('--schedule', 'Schedule UUID.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -2467,7 +1934,6 @@ cli
 	.command('project schedule occurrences')
 	.describe('Read scheduled-message occurrences.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project.')
 	.option('--target-test', 'Test UUID under this Project.')
 	.option('--schedule', 'Schedule UUID.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -2479,7 +1945,6 @@ cli
 	.command('project schedule run-detail')
 	.describe('Read scheduled-message run-detail.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project.')
 	.option('--target-test', 'Test UUID under this Project.')
 	.option('--schedule', 'Schedule UUID.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
@@ -2578,8 +2043,7 @@ cli
 	.describe('Get an explicitly selected conversation.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--conversation', 'Conversation UUID; required.')
 	.action(run(project.getConversation));
 
@@ -2588,8 +2052,7 @@ cli
 	.describe('List project conversations.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.action(run(project.listConversations));
 
 cli
@@ -2597,8 +2060,7 @@ cli
 	.describe('List recent operator messages.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--conversation', 'Conversation UUID; required.')
 	.option('--branch', 'Numeric branch identifier; defaults to the conversation current branch.')
 	.option('--cursor', 'Continuation cursor from meta.nextCursor.')
@@ -2610,8 +2072,7 @@ cli
 	.describe('Get a sandbox conversation message.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--conversation', 'Conversation UUID; required.')
 	.option('--branch', 'Numeric branch identifier; defaults to the conversation current branch.')
 	.option('--message', 'Numeric message identifier.')
@@ -2622,8 +2083,7 @@ cli
 	.describe('Submit a message; may start or steer execution and incur usage.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--conversation', 'Conversation UUID; required.')
 	.option('--branch', 'Numeric branch identifier; defaults to the conversation current branch.')
 	.option('--data', 'JSON object or - for stdin.')
@@ -2636,8 +2096,7 @@ cli
 	.describe('Edit a queued sandbox message.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--conversation', 'Conversation UUID; required.')
 	.option('--branch', 'Numeric branch identifier; defaults to the conversation current branch.')
 	.option('--message', 'Numeric message identifier.')
@@ -2650,8 +2109,7 @@ cli
 	.describe('Cancel a queued message; retains message history.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--conversation', 'Conversation UUID; required.')
 	.option('--branch', 'Numeric branch identifier; defaults to the conversation current branch.')
 	.option('--message', 'Numeric message identifier.')
@@ -2663,8 +2121,7 @@ cli
 	.describe('List operator runs and attempts.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--conversation', 'Filter by conversation UUID.')
 	.option('--branch', 'Filter by numeric branch identifier.')
 	.option('--message', 'Filter by numeric input message identifier.')
@@ -2678,8 +2135,7 @@ cli
 	.describe('Get an operator run with its available input and output.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--run', 'Numeric run identifier.')
 	.action(run(project.getRun));
 
@@ -2688,8 +2144,7 @@ cli
 	.describe('Observe run output without starting execution.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--run', 'Numeric run identifier.')
 	.option('--timeout', 'Total stream duration in seconds; defaults to 1800.')
 	.example('project run stream --project portal --run 456')
@@ -2780,8 +2235,7 @@ cli
 	.describe('Inspect current run controls and unavailable reasons.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--run', 'Run identifier.')
 	.action(run(project.getRunControl));
 
@@ -2790,8 +2244,7 @@ cli
 	.describe('Request stop for the selected run.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--run', 'Run identifier.')
 	.option('--yes', 'Confirm the reviewed operation.', false)
 	.action(run(project.cancelRun));
@@ -2801,8 +2254,7 @@ cli
 	.describe('Replace a terminal turn, retaining history and prior side effects.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--run', 'Run identifier.')
 	.option('--data', 'JSON body or - for stdin.')
 	.option('--yes', 'Confirm the reviewed operation.', false)
@@ -2813,8 +2265,7 @@ cli
 	.describe('Create a conversation within the selected execution environment.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON body or - for stdin.')
 	.action(run(project.createConversation));
 
@@ -2823,8 +2274,7 @@ cli
 	.describe('Summarize saved context into a new chat in the same environment; starts no run.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--conversation', 'Conversation identifier.')
 	.option('--data', 'JSON body or - for stdin.')
 	.option('--yes', 'Confirm the reviewed operation.', false)
@@ -2835,8 +2285,7 @@ cli
 	.describe('Submit structured prompt responses using the current prompt data.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID under this Project; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID under this Project; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID under this Project.')
 	.option('--conversation', 'Conversation identifier.')
 	.option('--branch', 'Branch identifier.')
 	.option('--message', 'Message identifier.')
@@ -2849,8 +2298,7 @@ cli
 	.describe('Inspect scoped Project usage.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID.')
 	.action(run(project.getProjectUsage));
 
 cli
@@ -2858,8 +2306,7 @@ cli
 	.describe('Inspect scoped Project budget.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID.')
 	.action(run(project.getProjectBudget));
 
 cli
@@ -2867,8 +2314,7 @@ cli
 	.describe('Update scoped Project budget.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--project', 'Project identifier.')
-	.option('--target-agent', 'Agent UUID; mutually exclusive with --target-test.')
-	.option('--target-test', 'Test UUID; mutually exclusive with --target-agent.')
+	.option('--target-test', 'Test UUID.')
 	.option('--data', 'JSON body or - for stdin.')
 	.option('--yes', 'Confirm the reviewed budget update.', false)
 	.action(run(project.updateProjectBudget));

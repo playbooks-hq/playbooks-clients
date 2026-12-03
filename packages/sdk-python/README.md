@@ -200,15 +200,15 @@ Both clients expose `resource_sharing(workspace, kind, id)` and `workspaces.refe
 
 `session.shared_resources(type="all", limit=20, cursor=...)` lists accepted external grants with `data.items` and `data.nextCursor`, independently of Workspace membership. The Server applies Workspace or private visibility and current roles.
 
-## Managed Workspace Agents
+## Managed Agents
 
-Create a Workspace Agent through the Playbooks UI or with an authorized User API key, then grant the Project or Site application access to it. Configure the client's `base_url` from `PLAYBOOKS_AGENTS_URL` and `api_key` from `PLAYBOOKS_AGENTS_KEY` in application backend code. Use the Workspace Agent collection to access and invoke the existing Agent. The managed service derives Project-development or Site-production identity from the credential; it does not trust request-supplied identity.
+Use `project.agents` to author drafts and `site.agents` to inspect released definitions. Builder conversations open with `project.agent_conversations(agent_id)` or `site.agent_conversations(agent_id)`. The same builder has separate histories in the Project and each Site.
 
-Application credentials cannot create Agents. An existing Agent requires an explicit application grant with the role needed for the operation; Editor permits invocation. Agent methods `application_grants`, `application_grant_candidates`, `update_application_grants`, and `remove_application_grant` manage access with revision checks. Optional Project/Site associations only organize Agents. Conversations share Agent resources and permissions.
+In application backend code, construct `PlaybooksSDK` with `PLAYBOOKS_AGENTS_URL` and `PLAYBOOKS_AGENTS_KEY`. Use `client.managed_agent_runtime(agent_id, subject=authenticated_user.subject)` after verifying the application's user session. Derive the opaque subject from verified backend identity and keep the runtime key server-side.
 
-The Agent Sandbox summary is `agent.sandbox()`. With Agent resources-management access, call `agent.sandbox_config()` for `currentVersionId` and numeric resources, then `agent.configure_sandbox({"expectedVersionId": version, "resources": {"cpu": cpu, "memoryGiB": memory_gib, "storageGiB": storage_gib}}, idempotency_key=key)`. The Server validates each field independently. Reuse the same key and data after an uncertain resize response; inspect `resize` for requested, applied, and operation progress. Await these methods in the async client. Sandbox lifecycle is automatic.
+Call `create(idempotency_key=...)`, then `send(conversation_id, text, idempotency_key=..., operation_grant=...)`. Before granting a connection operation, verify the application user has access to the exact domain record. A BigCommerce order status grant uses capability `commerce-bigcommerce-orders`, operation `get_order`, and exact arguments `orderId` and `customerId` from the verified order. The environment must have its intended read-only account configured.
 
-With authorized user API credentials, Project and Site methods `agent_access`, `update_agent_access(enabled=...)`, and `rotate_agent_access` manage runtime access. Revocation is immediate; replacement environment variables require a Sandbox restart or normal Site release update. Keep credentials on the backend. Test environments do not inherit development or production grants.
+Read `execution(execution_id)` and `messages(conversation_id)` to verify completion and usage. Use `stream` for live events and `attachment` for authorized conversation bytes. Use `control`, `retry`, `continue_queue`, and `cancel` according to the run state. All I/O methods have async equivalents.
 
 ## Project workers and Tests
 

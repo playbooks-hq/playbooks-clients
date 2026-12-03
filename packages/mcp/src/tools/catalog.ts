@@ -55,13 +55,9 @@ export const catalog: ToolDefinition[] = (
 			...tool.options,
 			...('project' in tool.options
 				? {
-						targetAgent: {
-							flag: 'target-agent',
-							description: 'Agent UUID under this Project. Mutually exclusive with targetTest.',
-						},
 						targetTest: {
 							flag: 'target-test',
-							description: 'Test UUID under this Project. Mutually exclusive with targetAgent.',
+							description: 'Test UUID under this Project.',
 						},
 					}
 				: {}),

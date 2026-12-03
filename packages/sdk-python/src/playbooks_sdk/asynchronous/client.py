@@ -1,19 +1,27 @@
+import re
+from dataclasses import replace
 from types import TracebackType
 from typing import Any, Literal, Self
 
 import httpx
 
 from playbooks_sdk.asynchronous.core import ExploreTemplates, Listing, ReadEndpoint
+from playbooks_sdk.asynchronous.managed_agents import ManagedAgentConversations
 from playbooks_sdk.asynchronous.resource_sharing import ResourceSharing
 from playbooks_sdk.asynchronous.workspace import Workspaces
-from playbooks_sdk.resource import Data, Identifier, identifier
+from playbooks_sdk.error import PlaybooksError
+from playbooks_sdk.resource import Data, Identifier, identifier, record
 from playbooks_sdk.transport import AsyncTransport as Transport
 from playbooks_sdk.transport import Config
 
 
 class Session(ReadEndpoint):
     async def shared_resources(self, **options: Any) -> Any:
-        return await self._get("/session/shared-resources", options)
+        if options.get("type") not in (None, "all", "chats", "projects"):
+            raise ValueError("Select all, chats, or projects.")
+        page = (await self._get("/session/shared-resources", options)).to_dict()
+        page["items"] = [item for item in page["items"] if item["type"] in ("chat", "project")]
+        return record(page)
 
 
 class AsyncPlaybooksSDK:
@@ -44,6 +52,22 @@ class AsyncPlaybooksSDK:
         finally:
             await self._public_http.aclose()
 
+    def managed_agent_runtime(
+        self, agent_id: Identifier, *, subject: str
+    ) -> ManagedAgentConversations:
+        """Use the runtime credential for one authenticated application user."""
+        config = self._transport.config
+        if (
+            not config.api_key
+            or not config.api_key.startswith("pb_agt_")
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}", subject)
+        ):
+            raise PlaybooksError(422, "Provide a runtime credential and authenticated subject.")
+        scoped = type(self._transport)(
+            self._transport.client, replace(config, agent_subject=subject)
+        )
+        return ManagedAgentConversations(scoped, f"/agents/{identifier(agent_id)}/conversations")
+
     @property
     def session(self) -> Session:
         return Session(self._transport, "/session")
@@ -53,7 +77,7 @@ class AsyncPlaybooksSDK:
         return Workspaces(self._transport)
 
     def resource_sharing(
-        self, workspace: Identifier, kind: Literal["chats", "agents", "projects"], id: Identifier
+        self, workspace: Identifier, kind: Literal["chats", "projects"], id: Identifier
     ) -> ResourceSharing:
         return ResourceSharing(self._transport.scoped(identifier(workspace)), kind, id)
 

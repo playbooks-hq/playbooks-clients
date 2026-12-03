@@ -36,13 +36,12 @@ export const workspaceContext = async (options: any) => {
 };
 
 export const projectContext = async (options: any, params: { include?: string } = {}) => {
+	if (options['target-agent'] !== undefined)
+		throw new CliError(422, 'Use Project Agent conversation commands for managed Agents.');
 	const id = identifier(options.project, '--project');
 	const context = await workspaceReferenceContext(options);
 	const projectResource = await context.workspaceReference.projects.get(id, {
 		...params,
-		...(options['target-agent'] === undefined
-			? {}
-			: { agentId: identifier(options['target-agent'], '--target-agent') }),
 		...(options['target-test'] === undefined ? {} : { testId: identifier(options['target-test'], '--target-test') }),
 	});
 	const project = sdkEnvelope(projectResource);

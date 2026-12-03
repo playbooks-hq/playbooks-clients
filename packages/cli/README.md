@@ -73,25 +73,21 @@ Project and Workspace streams only observe; opening or reconnecting a stream nev
 
 Streams stop after 1,800 seconds by default; use `--timeout <seconds>` to change this. Connection and inactivity timeouts also apply. Waiting for input or approval is reported separately from completion. Failures and incomplete streams return a nonzero exit code. Streams never reconnect automatically, and Ctrl-C stops observation without canceling remote work. Interactive chat, approval submission, and run retry/cancel commands remain deferred.
 
-## Conversation read state and Agent Plans
+## Conversation read state
 
 Use `workspace messages --chat CHAT_UUID --conversation CONVERSATION_UUID --json` to load a Chat history window. Pass that window's `meta.readObservedAt` and the last reviewed message ID to `workspace chat conversation read --chat CHAT_UUID --conversation CONVERSATION_UUID --observed-at TIMESTAMP --through-message-id MESSAGE_ID`. Use zero for empty history. When a scoped developer key omits Workspace ownership from a conversation response, supply the owning `--chat` to Chat conversation, message, and Plan commands.
 
-For Agents, load history with `agent conversation messages`, then use `agent conversation read --agent AGENT_UUID --conversation CONVERSATION_UUID --observed-at TIMESTAMP --through-message-id MESSAGE_ID` or `agent conversation unread` with the same Agent and conversation IDs. Loading history leaves read state untouched. Workspace Inbox read receipts have separate commands.
-
-Use `agent plan get` with the Agent and conversation UUIDs for the current Plan, or supply `--plan` and optional `--revision` for an exact version. `agent plan source` takes `--message` and `--part` from the conversation. Create with JSON `title` and `content`, or revise a selected Plan with `revision` and `content`.
-
 ## Sources and Artifacts
 
-Use the `workspace chat`, `project`, or `agent` prefix with the owning resource UUID. List supplied inputs with `sources`. Use `workspace chat source`, `project source get`, or `agent source` to inspect one. Source inspection, preview, download, and copying require `--source`, `--version`, and `--conversation` from the Source list. Run `source copy-target` before `source copy-to-file-system` and submit the returned revision and a new destination path in `--data`. Project copies also require the returned `branchId` as `expectedBranchId`. Agents additionally support Source rename, duplicate, and delete with the expected current name.
+Use the `workspace chat` or `project` prefix with the owning resource UUID. List supplied inputs with `sources`. Use `workspace chat source` or `project source get` to inspect one. Source inspection, preview, download, and copying require `--source`, `--version`, and `--conversation` from the Source list. Run `source copy-target` before `source copy-to-file-system` and submit the returned revision and a new destination path in `--data`. Project copies also require the returned `branchId` as `expectedBranchId`.
 
-Use `artifacts` and `artifact versions` to find the Artifact and version IDs. Use `--version` on get, export, and supported viewing or download operations for an exact saved version. Chat and Project support opening, preview, download, registration, preparation, and metadata updates. Agent preparation accepts an exact Agent tree or output, and Agent Artifacts support metadata updates and confirmed deletion. Source preview/download and Artifact export/download return `data.contentBase64`. Artifact preview returns HTML data, and open returns viewing information for the isolated preview host.
+Use `artifacts` and `artifact versions` to find the Artifact and version IDs. Use `--version` on get, export, and supported viewing or download operations for an exact saved version. Chat and Project support opening, preview, download, registration, preparation, and metadata updates. Source preview/download and Artifact export/download return `data.contentBase64`. Artifact preview returns HTML data, and open returns viewing information for the isolated preview host.
 
 ## Resource sharing
 
-`playbooks shared resources --type all` lists accepted external Chat, Agent, and Project grants. Use `--type chats|agents|projects`, `--limit`, and the returned `nextCursor` with `--cursor` to page. External access does not make the owning Workspace a switcher destination.
+`playbooks shared resources --type all` lists accepted external Chat and Project grants. Use `--type chats|projects`, `--limit`, and the returned `nextCursor` with `--cursor` to page. External access does not make the owning Workspace a switcher destination.
 
-`playbooks resource members|invitations|visibility|grant|update-grant|revoke|invite|resend|revoke-invitation` addresses a selected `--kind chats|agents|projects`, `--resource` UUID, and owning `--workspace` UUID. Mutations require `--yes`; visibility takes `--data '{"visibility":"private","revision":1}'`. Grant/update takes `--member` and `--data '{"role":"editor"}'`. Project grant creation uses a numeric User ID, while update/revoke use the returned numeric collaborator ID. Chat/Agent members use User UUIDs; `--member self` removes your own direct grant. Invitations use an email and role, and resend/revoke use `--invitation`. Server authorization remains authoritative.
+`playbooks resource members|invitations|visibility|grant|update-grant|revoke|invite|resend|revoke-invitation` addresses a selected `--kind chats|projects`, `--resource` UUID, and owning `--workspace` UUID. Mutations require `--yes`; visibility takes `--data '{"visibility":"private","revision":1}'`. Grant/update takes `--member` and `--data '{"role":"editor"}'`. Project grant creation uses a numeric User ID, while update/revoke use the returned numeric collaborator ID. Chat members use User UUIDs; `--member self` removes your own direct grant. Invitations use an email and role, and resend/revoke use `--invitation`. Server authorization remains authoritative.
 
 ## Scripts and Discovery
 
@@ -102,9 +98,9 @@ playbooks templates --kind project --view following --workspace YOUR_WORKSPACE_U
 playbooks project update --project abc --data '{"description":"Customer support app"}'
 ```
 
-Public discovery uses `templates`, `categories`, `collections`, and `creators`. Use `templates --kind all` to include Chat, Agent, and Project listings. `templates` accepts one category UUID from the returned facets. The Following view uses your developer key and the selected Workspace, or an explicit `--workspace`; other views use anonymous public discovery. Creators are public Workspace profiles. Owned Templates are separate: use `workspace templates`.
+Public discovery uses `templates`, `categories`, `collections`, and `creators`. Use `templates --kind all` to include Chat, Project, and Workspace listings. `templates` accepts one category UUID from the returned facets. The Following view uses your developer key and the selected Workspace, or an explicit `--workspace`; other views use anonymous public discovery. Creators are public Workspace profiles. Owned Templates are separate: use `workspace templates`.
 
-Template drafts start with `workspace chat|project|agent template create --chat|--project|--agent ID`; the matching `draft` commands read without creating. `workspace template update --template ID --data -` changes listing metadata, including optional `liveUrl`. Playbooks derives package content from the current authorized source. Review `workspace template source --template ID`, then run `workspace template publish --template ID --yes` (optional `--data '{"bump":"minor"}'`); the CLI obtains and binds current revisions automatically. Review conflicts before retrying. `workspace template unpublish|archive|restore|delete --template ID --yes` uses an empty request body and explicit confirmation.
+Template drafts start with `workspace chat|project template create --chat|--project ID`; the matching `draft` commands read without creating. `workspace template update --template ID --data -` changes listing metadata, including optional `liveUrl`. Playbooks derives package content from the current authorized source. Review `workspace template source --template ID`, then run `workspace template publish --template ID --yes` (optional `--data '{"bump":"minor"}'`); the CLI obtains and binds current revisions automatically. Review conflicts before retrying. `workspace template unpublish|archive|restore|delete --template ID --yes` uses an empty request body and explicit confirmation.
 
 After a Chat remix, `workspace chat template setup --chat ID` lists importable Files, Designs, and Skills plus connection setup requirements. Read each selected item with `workspace chat template item --chat ID --category files --key PACKAGE_KEY` before `workspace chat template import --chat ID --data '{"category":"files","keys":["PACKAGE_KEY"],"acknowledgment":true,"idempotencyKey":"UUID"}' --yes`. Retry an uncertain import with the same key. Connector and MCP access requires separate setup.
 
@@ -141,8 +137,6 @@ playbooks mcp install codex
 Root help lists all commands by their full names; command help shows supported options and input fields. Private resources require an authorized workspace, supplied explicitly or through saved selection. Settings and resource output preserve owned/inherited distinctions supplied by the server. Revision-checked edits require the current revision. File downloads refuse to overwrite existing files.
 
 `project sandbox` shows the current configuration. Submit numeric `resources` with `project sandbox configure --data`; the fields are `cpu`, `memoryGiB`, and `storageGiB`. The Server validates each field and reports its limits when a value is unsupported. Include the current `expectedVersionId` and a stable `idempotencyKey` in the data for resource changes, then reuse the key after an uncertain resize response. Save resources separately from services and network. The platform manages Sandbox lifecycle automatically. Service changes require `expectedVersionId`; provide service environment values through stdin.
-
-`agent sandbox` shows the viewer-safe allocation summary. With Agent resources-management access, use `agent sandbox config` to read `currentVersionId` and current numeric resources. Submit `agent sandbox configure --data` with `expectedVersionId`, `resources` (`cpu`, `memoryGiB`, `storageGiB`), and a stable `idempotencyKey`. Reuse the same data and key after an uncertain resize response; inspect returned resize progress. Sandbox lifecycle is automatic.
 
 `completion print bash` and `completion print zsh` print shell completion definitions, including operator message/run commands. Local MCP installation is separate from platform MCP configuration. Interactive Workspace Chat conversations are not supported.
 
@@ -184,13 +178,19 @@ List filters mirror the web Inbox: `--view attention|mentions|all`, `--scope all
 
 Use the actual loaded message ID when marking read; Project conversations also require the matching branch ID. Read receipts do not approve requests or execute work. `read-all` applies to every accessible conversation in the Workspace, regardless of list filters, and requires confirmation in noninteractive use.
 
-## Agent and Test targets
+## Managed Agent builder conversations and Project Tests
 
-Shared Project commands accept either `--target-agent <agent-uuid>` or `--target-test <environment-uuid>` alongside the parent `--project` and `--workspace`. The flags are mutually exclusive and never change saved context. Unsupported child capabilities fail without operating on the parent.
+Use `project agent conversation` with `--project`, or `site agent conversation` with `--site`, and select the managed Agent with `--agent`. Builder conversations belong to the authenticated person in the selected environment.
+
+Read a released Agent with `site agent settings --site SITE_UUID --agent AGENT_UUID`. Use the returned `settingsRevision` as `expectedRevision` in `site agent settings update --yes --data ...`. Supply `enabled` to disable or restore the Agent and `bindings` to set the exact Site connection overrides. An empty array restores inherited connections. The released Agent’s definition revision is separate from these settings.
+
+Use `site agent mcp-bindings --preparation draft --site SITE_UUID --agent AGENT_UUID` before the first release or when preparing an updated source revision. Save with `preparation: "draft"`, the returned `settingsRevision` and `sourceRevision` as `expectedRevision` and `expectedSourceRevision`, and the selected `mcpBindings`. For an active release, omit `preparation`.
+
+Shared Project commands accept `--target-test <environment-uuid>` alongside the parent `--project` and `--workspace`. The selection leaves saved context intact.
 
 ```sh
 playbooks project settings --workspace WORKSPACE_UUID --project PARENT_UUID --target-test TEST_UUID --json
-playbooks project runs --workspace WORKSPACE_UUID --project PARENT_UUID --target-agent AGENT_UUID --json
+playbooks project agent conversation list --workspace WORKSPACE_UUID --project PARENT_UUID --agent AGENT_UUID --json
 playbooks project usage --workspace WORKSPACE_UUID --project PARENT_UUID --target-test TEST_UUID --json
 playbooks project tests --workspace WORKSPACE_UUID --project PARENT_UUID --json
 playbooks project test operation --workspace WORKSPACE_UUID --project PARENT_UUID --test TEST_UUID --operation OPERATION_UUID --json

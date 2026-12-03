@@ -11,8 +11,17 @@ export const updateAgent = async (options: any) => {
 		project: context.projectResource.uuid,
 		agent: options.agent,
 	});
-	const data = await input(options, ['status', 'revision']);
-	await confirm(options, 'Enable or disable a Project Agent.: ' + target + '?');
+	const data = await input(options, [
+		'expectedRevision',
+		'name',
+		'description',
+		'configuration',
+		'resources',
+		'bindingRequirements',
+		'bindings',
+		'enabled',
+	]);
+	await confirm(options, 'Update this Project Agent ' + target + '?');
 	const response = sdkEnvelope(await context.projectResource.agents.update(identifier(options['agent']), data));
 	assertOperationSucceeded(response, target);
 	return response;

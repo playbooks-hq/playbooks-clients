@@ -57,7 +57,7 @@ export async function cliChecks(state: Json, config: string) {
   ]);
   assert.equal(page.code, 0);
   assert.equal(JSON.parse(page.stdout).meta.page, 0);
-  for (const kind of ["agent", "project"] as const) {
+  for (const kind of ["chat", "project"] as const) {
     const templates = await cli(config, [
       "templates",
       "--kind",

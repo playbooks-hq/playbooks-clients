@@ -1,9 +1,11 @@
 import time
-from typing import Any, Self, cast
+from collections.abc import Sequence
+from typing import Any, Literal, Self, cast
 
 from playbooks_sdk.error import PlaybooksError
 from playbooks_sdk.resource import ApiResponse, Data, Identifier, Resource, identifier, query_params
 from playbooks_sdk.sync.core import Endpoint, ReadCollection, ReadEndpoint
+from playbooks_sdk.sync.managed_agents import ManagedAgentBuilderConversations
 from playbooks_sdk.transport import Transport
 
 
@@ -62,6 +64,39 @@ class SiteReleases(ReadCollection):
             time.sleep(2)
 
 
+class SiteAgents(ReadCollection):
+    def update(
+        self,
+        id: Identifier,
+        *,
+        expected_revision: int,
+        enabled: bool | None = None,
+        bindings: Sequence[Data] | None = None,
+        mcp_bindings: Sequence[Data] | None = None,
+        preparation: Literal["draft"] | None = None,
+        expected_source_revision: int | None = None,
+    ) -> Any:
+        data: Data = {"expectedRevision": expected_revision}
+        if enabled is not None:
+            data["enabled"] = enabled
+        if bindings is not None:
+            data["bindings"] = list(bindings)
+        if mcp_bindings is not None:
+            data["mcpBindings"] = list(mcp_bindings)
+        if preparation is not None:
+            data["preparation"] = preparation
+        if expected_source_revision is not None:
+            data["expectedSourceRevision"] = expected_source_revision
+        return self._action(f"{self._path}/{identifier(id)}", "PATCH", data)
+
+    def connection_options(self, id: Identifier) -> Any:
+        return self._get(f"{self._path}/{identifier(id)}/options")
+
+    def mcp_bindings(self, id: Identifier, *, preparation: Literal["draft"] | None = None) -> Any:
+        params = {"preparation": preparation} if preparation is not None else {}
+        return self._get(f"{self._path}/{identifier(id)}/mcp-bindings", params)
+
+
 class Site(Resource):
     _transport: Transport
     _path: str
@@ -78,6 +113,15 @@ class Site(Resource):
     @property
     def releases(self) -> SiteReleases:
         return SiteReleases(self._transport, f"{self._path}/releases")
+
+    @property
+    def agents(self) -> SiteAgents:
+        return SiteAgents(self._transport, f"{self._path}/agents")
+
+    def agent_conversations(self, agent_id: Identifier) -> ManagedAgentBuilderConversations:
+        return ManagedAgentBuilderConversations(
+            self._transport, f"{self._path}/agents/{identifier(agent_id)}/conversations"
+        )
 
     def agent_access(self) -> Any:
         return Endpoint(self._transport, self._path)._get(f"{self._path}/agent-access")

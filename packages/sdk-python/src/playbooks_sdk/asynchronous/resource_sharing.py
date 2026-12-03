@@ -21,10 +21,10 @@ class ResourceInvitations(Endpoint):
 
 class ResourceSharing(Endpoint):
     def __init__(
-        self, transport: Transport, kind: Literal["chats", "agents", "projects"], id: Identifier
+        self, transport: Transport, kind: Literal["chats", "projects"], id: Identifier
     ) -> None:
-        if kind not in ("chats", "agents", "projects"):
-            raise ValueError("Select chats, agents, or projects.")
+        if kind not in ("chats", "projects"):
+            raise ValueError("Select chats or projects.")
         super().__init__(transport, f"/{kind}/{identifier(id)}")
         self._kind = kind
 
