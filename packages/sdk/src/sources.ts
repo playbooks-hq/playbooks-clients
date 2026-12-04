@@ -61,7 +61,7 @@ export interface ProjectSourceCopyResult extends SourceCopyResult {
 	branchName: string;
 }
 
-export class Sources<Scope extends 'chat' | 'agent' | 'project' = 'chat'> {
+export class Sources<Scope extends 'chat' | 'project' = 'chat'> {
 	#transport: Transport;
 	#path: string;
 	constructor(transport: Transport, path: string) {

@@ -40,7 +40,7 @@ Chat scheduled messages use `workspace.chat_schedules.list/get/preview/create/up
 
 ## Template drafts and adoption
 
-Both clients expose `workspace.templates.create_from_chat/project/agent(id)` and matching `draft_from_chat/project/agent(id)` readers. Update listing metadata, including an optional `liveUrl`; Playbooks derives package content from current authorized source material. Chat includes working files and eligible linked Artifact editing assets, Agent includes portable configuration and assigned resources without working outputs, and Project uses the latest saved default branch with direct assigned or local resources. Credentials and private execution history never transfer.
+Both clients expose `workspace.templates.create_from_chat/project(id)` and matching `draft_from_chat/project(id)` readers. Update listing metadata, including an optional `liveUrl`; Playbooks derives package content from current authorized source material. Chat includes working files and eligible linked Artifact editing assets, and Project uses the latest saved default branch with direct assigned or local resources. Credentials and private execution history never transfer.
 
 Call `workspace.templates.source(template_id)` to inspect the package summary, then `publish(template_id, bump="minor")` to publish (optional `patch`, `minor`, or `major`; default `patch`). Sync and async SDKs obtain and bind current revisions automatically; a changed source returns a conflict. Adopted Chats expose `workspace.chats.template_setup(chat_id)` and `template_setup_item(chat_id, category, key)` to review the exact immutable File, Design, or Skill before `import_template_resources(chat_id, data)`. Import data requires `category`, package `keys`, `acknowledgment: true`, and a stable `idempotencyKey`; reuse the key after an uncertain response. Connector and MCP setup remains separate.
 
@@ -64,15 +64,13 @@ project.sources.copy_to_file_system(
 )
 ```
 
-Chat and Agent copies use the same selection, revision, and path. Agent callers use `agent.source_copy_target(...)` and `agent.copy_source_to_file_system(...)` with a User API key and Agent collaborator access. Add `activity_conversation_id` when the copy should appear in an authorized destination conversation.
+Add `activity_conversation_id` when the copy should appear in an authorized destination conversation.
 
 Use `workspace.chats.artifacts(chat_id)` or `project.artifacts` to list retained Artifacts and inspect their versions. `open(artifact_id, version=version_id)` and `preview(artifact_id, version=version_id)` return JSON-derived records. `export` and `download` return bytes. For `register(data)` and `prepare(data)`, pass Server field names. The `origin` dictionary uses a numeric `conversationId` and the numeric `chatId` or `projectId`. Preparation takes an `editingSource` with the saved revision and entry point, plus the selected `paths`. `update(artifact_id, data)` accepts `name`, `description`, and `activityConversationId`.
 
 ## Conversation Plans
 
-Use `conversation.plans` on a loaded Chat or Project conversation, or `agent.conversation_plans(conversation_id)` on an Agent. `current()` returns `None` when no Plan exists. Read a specific Plan or message part with `get(plan_id, revision=revision_id)` or `source(message_id, part_id)`. Create with `create({"title": title, "content": markdown})` and revise with `revise(plan_id, {"revision": revision_id, "content": markdown})`.
-
-To acknowledge Agent conversation history, load it with `agent.messages(conversation_id)` and pass that response's `meta["readObservedAt"]` as `observed_at` in `agent.mark_conversation_read(conversation_id, through_message_id=message_id, observed_at=observed_at)`. Reuse the timestamp from that history response so a later mark-unread action is preserved. Use `0` for an empty conversation.
+Use `conversation.plans` on a loaded Chat or Project conversation. `current()` returns `None` when no Plan exists. Read a specific Plan or message part with `get(plan_id, revision=revision_id)` or `source(message_id, part_id)`. Create with `create({"title": title, "content": markdown})` and revise with `revise(plan_id, {"revision": revision_id, "content": markdown})`.
 
 For a Chat, use `workspace.chats.conversation(chat_id)` or `client.workspaces.reference(workspace_id).chats.conversation(chat_id)`. Load history with `conversation.messages.list()` and call `conversation.mark_read(through_message_id=message_id, observed_at=history["meta"]["readObservedAt"])`.
 
@@ -92,7 +90,7 @@ Both clients have matching resource methods. Async I/O methods must be awaited; 
 
 For an application Project, pass `resources` with numeric `cpu`, `memoryGiB`, and `storageGiB` fields plus the current `expectedVersionId` to `project.sandbox.configure(data, idempotency_key=key)`. The Server validates each field and reports its limits when a value is unsupported. Save resources separately from services and network; reuse the same key after an uncertain resize response. The platform applies the resources and manages Sandbox lifecycle automatically. Credentials use their private flow. Await both methods in the async client.
 
-`client.templates.list(kind="all", view="discover")` uses anonymous public discovery across Chat, Agent, and Project templates. The default kind is `"project"`. `view="following"` requires an API key and `workspace="WORKSPACE_UUID"`; the SDK sends that value as the Workspace header and keeps it out of the query string. The async client uses the same inputs.
+`client.templates.list(kind="all", view="discover")` uses anonymous public discovery across Chat, Project, and Workspace templates. The default kind is `"project"`. `view="following"` requires an API key and `workspace="WORKSPACE_UUID"`; the SDK sends that value as the Workspace header and keeps it out of the query string. The async client uses the same inputs.
 
 Methods and keyword arguments use Python names: `governance`, `page_size`, `expected_revision`, `timeout_ms`, and `on_activity`. `source.import_()` uses a trailing underscore because `import` is a Python keyword. Payload dictionaries, response attributes, snapshots, and page metadata retain Server field names such as `expectedRevision`, `projectId`, and `hasMore`. Arbitrary nested data is never renamed.
 
@@ -196,7 +194,7 @@ Run `pnpm lint` and `pnpm typecheck` from the root after `pnpm python:setup`. Th
 
 ## Resource sharing
 
-Both clients expose `resource_sharing(workspace, kind, id)` and `workspaces.reference(workspace).resource_sharing(kind, id)` without loading Workspace metadata. The handle offers `members()`, `grant(id, role)`, `update_grant(id, role)`, `revoke(id)`, `set_visibility(visibility, revision)`, and `invitations.list/create/resend/revoke`. Async I/O methods are awaited. Chat and Agent member IDs are User UUIDs; `revoke("self")` leaves a direct grant. Project creation uses a numeric User ID; update and revoke use the numeric collaborator ID returned by Server.
+Both clients expose `resource_sharing(workspace, kind, id)` and `workspaces.reference(workspace).resource_sharing(kind, id)` without loading Workspace metadata. The handle offers `members()`, `grant(id, role)`, `update_grant(id, role)`, `revoke(id)`, `set_visibility(visibility, revision)`, and `invitations.list/create/resend/revoke`. Async I/O methods are awaited. Chat member IDs are User UUIDs; `revoke("self")` leaves a direct grant. Project creation uses a numeric User ID; update and revoke use the numeric collaborator ID returned by Server.
 
 `session.shared_resources(type="all", limit=20, cursor=...)` lists accepted external grants with `data.items` and `data.nextCursor`, independently of Workspace membership. The Server applies Workspace or private visibility and current roles.
 
@@ -217,7 +215,3 @@ Select an Agent with `workspace.projects.get("PARENT_UUID", agent_id="AGENT_UUID
 Use `child.update({"name": "Checkout", "revision": child.resourceRevision})` for revision-checked profile edits and `child.settings.update(...)` with the current preference revision. `child.runs.control(id)`, `cancel(id)`, and `replace(id, data)` expose the shared run APIs. Replacement needs an `idempotencyKey`, retains history, and does not undo side effects. `child.conversations.create(data)` and `fork(uuid, data)` remain in the child. Structured decisions use `messages.respond(id, data)` with current response parts and an idempotency key.
 
 The parent exposes `tests.list(**options)`, `get(uuid)`, `create(data)`, `operation(uuid, operation_uuid)`, and `action(uuid, name, data)`. The list response is an inventory object, not a paginated array. Creation may incur usage. Preserve request keys when retrying; stop requires an explicit operation UUID. Destructive resets/deletion require current revision and confirmation. Use child settings for configuration. The [TypeScript SDK guide](../sdk/README.md#agent-and-test-execution) describes the common lifecycle, admission, and policy boundaries. Add `await` for all corresponding async calls.
-
-### Agent static Sites
-
-Use `workspace.agents.reference(agent_id).sites()` to list authorized static Sites sourced from an Agent. Site creation and source connection accept `{ type: "agent", id: agentUuid, componentKey: null }` through the existing Sites API. Review release options and preflight before explicitly releasing the selected source revision. The caller needs human Agent Owner/Admin content and configuration authority plus the destination Site permissions and API scopes. Agent organizational associations and application grants do not authorize publishing; runtime Agents keys cannot manage Sites.

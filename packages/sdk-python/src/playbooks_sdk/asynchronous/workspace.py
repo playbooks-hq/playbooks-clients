@@ -260,8 +260,8 @@ class Domains(ReadCollection):
 
 class RetainedResources(Endpoint):
     async def restore(self, type: str, resource_id: Identifier) -> Any:
-        if type not in {"chat", "agent", "project", "site", "artifact"}:
-            raise ValueError("Choose chat, agent, project, site, or artifact.")
+        if type not in {"chat", "project", "site", "artifact"}:
+            raise ValueError("Choose chat, project, site, or artifact.")
         path = f"/workspace/retained-resources/{type}/{identifier(resource_id)}/restore"
         return await self._action(path, "POST", {})
 

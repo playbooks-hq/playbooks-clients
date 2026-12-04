@@ -11,7 +11,7 @@ One workspace for three independently installable Node.js packages and a Python 
 
 Dependencies flow from MCP to CLI to SDK. Server remains authoritative for permissions, billing, and execution. The SDK is for backend platform access, not browser managed-service access. Construct `PlaybooksSDK({ apiKey })`, select a Workspace with `client.workspaces.get(uuid)`, and navigate its resources. All CLI platform operations use named SDK methods; local terminal behavior remains in CLI. Both SDKs and the CLI use zero-based pages.
 
-The CLI and MCP expose scoped Chat, Project, and Agent Sources and Artifacts, explicit Chat and Agent conversation reads, and Agent Plan inspection and editing. Owned Templates support confirmed unpublish, archive, restore, and deletion. Site release mutations in MCP return the accepted receipt for separate observation. Consult the CLI and MCP guides for the exact options and permissions.
+The CLI and MCP expose scoped Chat and Project Sources and Artifacts, plus managed Agent builder conversations scoped to their Project or Site. Owned Templates support confirmed unpublish, archive, restore, and deletion. Site release mutations in MCP return the accepted receipt for separate observation. Consult the CLI and MCP guides for the exact options and permissions.
 
 ## Development
 

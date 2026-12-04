@@ -117,7 +117,7 @@ export const templatesTools: ToolDefinition[] = [
 	{
 		command: 'workspace template remix',
 		description:
-			'Create an independent Chat, Project, or Agent from one exact published Template version in the selected Workspace. Supply versionId and a stable idempotencyKey. Remix Workspace templates through Explore in the app.',
+			'Create an independent Chat or Project from one exact published Template version in the selected Workspace. Supply versionId and a stable idempotencyKey. Remix Workspace templates through Explore in the app.',
 		toolset: 'templates',
 		readOnly: false,
 		destructive: true,
@@ -158,7 +158,7 @@ export const templatesTools: ToolDefinition[] = [
 	{
 		command: 'workspace template publish',
 		description:
-			'Publish a reviewed Chat, Project, or eligible Agent package derived from current authorized source content. The client reviews and binds source revisions automatically; a human must explicitly confirm publication. Optional bump chooses patch, minor, or major (default patch). Existing adopters keep their selected version.',
+			'Publish a reviewed Chat or Project package derived from current authorized source content. The client reviews and binds source revisions automatically; a human must explicitly confirm publication. Optional bump chooses patch, minor, or major (default patch). Existing adopters keep their selected version.',
 		toolset: 'templates',
 		readOnly: false,
 		destructive: true,

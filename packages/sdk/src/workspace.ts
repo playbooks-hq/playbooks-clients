@@ -211,7 +211,7 @@ export class Workspace extends Resource<WorkspaceData> {
 	}
 	get retainedResources() {
 		return {
-			restore: (type: 'chat' | 'agent' | 'project' | 'site' | 'artifact', resourceId: Identifier) =>
+			restore: (type: 'chat' | 'project' | 'site' | 'artifact', resourceId: Identifier) =>
 				action(this.#transport, `/workspace/retained-resources/${type}/${identifier(resourceId)}/restore`, 'POST', {}),
 		};
 	}

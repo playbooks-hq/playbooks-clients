@@ -93,7 +93,7 @@ export const workspaceConfigurationTools: ToolDefinition[] = [
 		options: {
 			select: { flag: 'select', description: 'Comma-separated output fields.' },
 			confirm: { flag: 'yes', description: 'Confirm this restore.', kind: 'boolean' },
-			type: { flag: 'type', description: 'chat, agent, project, site, or artifact.', required: true },
+			type: { flag: 'type', description: 'chat, project, site, or artifact.', required: true },
 			resource: { flag: 'resource', description: 'Resource UUID.', required: true },
 			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace identifier.', required: true },
 		},

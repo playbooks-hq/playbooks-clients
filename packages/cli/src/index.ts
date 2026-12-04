@@ -260,7 +260,7 @@ cli
 
 cli
 	.command('site source connect')
-	.describe('Connect a Project component or Agent static output.')
+	.describe('Connect a Project component or Chat static output.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--site', 'Site UUID.')
 	.option('--data', 'JSON object or - for stdin.')
@@ -1014,7 +1014,7 @@ cli
 cli
 	.command('workspace retained-resource restore')
 	.describe('Restore a whole retained resource before its deletion deadline.')
-	.option('--type', 'Resource type: chat, agent, project, site, or artifact.')
+	.option('--type', 'Resource type: chat, project, site, or artifact.')
 	.option('--resource', 'Resource UUID.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')

@@ -37,6 +37,8 @@ export interface SiteSource {
 	componentKey: string | null;
 }
 
+export type SiteSourceInput = SiteSource & { type: 'project' | 'chat' };
+
 export interface SiteSourceRead extends SiteSource {
 	name?: string | null;
 	href?: string | null;
@@ -91,7 +93,7 @@ export interface SitePreviewData {
 export interface SiteCreate {
 	name: string;
 	kind: 'runtime' | 'static';
-	source?: SiteSource;
+	source?: SiteSourceInput;
 }
 
 export interface SiteListOptions extends ListOptions {
@@ -254,12 +256,12 @@ export class Site extends Resource<SiteData> {
 	}
 	get sourceConnection(): {
 		get: () => Promise<SiteSourceRead | null>;
-		connect: (source: SiteSource, expectedSource: SiteSource | null) => Promise<Site>;
+		connect: (source: SiteSourceInput, expectedSource: SiteSource | null) => Promise<Site>;
 		disconnect: (expectedSource: SiteSource | null) => Promise<Site>;
 	} {
 		return {
 			get: async (): Promise<SiteSourceRead | null> => (await this.#transport.request(`${this.#path}/source`)).data,
-			connect: async (source: SiteSource, expectedSource: SiteSource | null) => {
+			connect: async (source: SiteSourceInput, expectedSource: SiteSource | null) => {
 				const data = await action<SiteData>(this.#transport, `${this.#path}/source`, 'PUT', {
 					source,
 					expectedSource: expectedSourceTuple(expectedSource),

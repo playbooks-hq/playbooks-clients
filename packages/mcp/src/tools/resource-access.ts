@@ -39,7 +39,7 @@ export const resourceAccessTools: ToolDefinition[] = [
 			],
 			['grant', 'Grant direct resource access.', false, 'member', ['role']],
 			['update-grant', 'Change a direct resource grant.', false, 'member', ['role']],
-			['revoke', 'Remove a direct grant; Chat and Agent members may use self to leave.', false, 'member', undefined],
+			['revoke', 'Remove a direct grant; Chat members may use self to leave.', false, 'member', undefined],
 			['invite', 'Invite an external person to one resource.', false, undefined, ['email', 'role']],
 			['resend', 'Resend a resource invitation.', false, 'invitation', undefined],
 			['revoke-invitation', 'Revoke a pending resource invitation.', false, 'invitation', undefined],

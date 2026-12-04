@@ -58,7 +58,7 @@ export const siteTools: ToolDefinition[] = [
 	},
 	{
 		command: 'site create',
-		description: 'Create a Site with an optional same-Workspace Project component or Chat/Agent static source.',
+		description: 'Create a Site with an optional same-Workspace Project component or Chat static source.',
 		toolset: 'core',
 		readOnly: false,
 		destructive: false,

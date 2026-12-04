@@ -147,9 +147,9 @@ if (typeof observedAt === 'string' && history.meta?.hasMore === false) {
 const currentPlan = await chat.plans.current();
 ```
 
-A Project conversation exposes the same Plan reads and edits through `project.conversations.get(conversationId)`. Agent Plans use `agent.conversations.plans(conversationId)`. Use `current()` for the current Plan or `null`, `get(planId, revision?)` for a selected revision, and `source(messageId, partId)` for a Plan presented in a message. Use `create({ title, content })` or `revise(planId, { revision, content })` to make changes. Mark Agent history read with `agent.conversations.markRead(conversationId, { throughMessageId, observedAt })`, using the history response's `meta.readObservedAt` to preserve a later unread action. A cursor of `0` marks an empty history.
+A Project conversation exposes the same Plan reads and edits through `project.conversations.get(conversationId)`. Use `current()` for the current Plan or `null`, `get(planId, revision?)` for a selected revision, and `source(messageId, partId)` for a Plan presented in a message. Use `create({ title, content })` or `revise(planId, { revision, content })` to make changes.
 
-Use `scope.chats.sources(chatId)`, `project.sources`, or `agent.sources` to work with Sources. Select an exact version using both `version` and `conversationId`. Source previews and downloads return bytes. To copy a Source, read `copyTarget(sourceId, selection)` and use the returned revision with your destination path in `copyToFileSystem(sourceId, { ...selection, revision, path })`. Project copies also require `expectedBranchId` from the target's `branchId`.
+Use `scope.chats.sources(chatId)` or `project.sources` to work with Sources. Select an exact version using both `version` and `conversationId`. Source previews and downloads return bytes. To copy a Source, read `copyTarget(sourceId, selection)` and use the returned revision with your destination path in `copyToFileSystem(sourceId, { ...selection, revision, path })`. Project copies also require `expectedBranchId` from the target's `branchId`.
 
 ```ts
 const sources = scope.chats.sources('CHAT_UUID');
@@ -168,11 +168,11 @@ if (source) {
 
 `scope.chats.artifacts(chatId)` and `project.artifacts` expose `list`, `get`, `versions`, `open`, `preview`, `export`, and `download`. The reads for an individual Artifact accept an optional version, except `versions`, which takes pagination options. `open` returns isolated-preview details and a short-lived grant. `preview` returns JSON with HTML, version ID, and checksum. `export` and `download` return bytes.
 
-For registration or preparation, pass a numeric `origin.conversationId` and the numeric `origin.chatId` or `origin.projectId`. `register` requires an exact editing source or source receipt. `prepare` takes a saved editing source revision, entry point, and dependency paths. Use `update(artifactId, { name, description, activityConversationId })` for metadata. Agent Artifacts continue to use `agent.artifacts` and its Agent source inputs.
+For registration or preparation, pass a numeric `origin.conversationId` and the numeric `origin.chatId` or `origin.projectId`. `register` requires an exact editing source or source receipt. `prepare` takes a saved editing source revision, entry point, and dependency paths. Use `update(artifactId, { name, description, activityConversationId })` for metadata.
 
 ## Template drafts and adoption
 
-Use `workspace.templates.createFromChat/Project/Agent(id)` to create an owned draft, or `draftFromChat/Project/Agent(id)` to read one without creating it. Update listing metadata, including an optional `liveUrl`; Playbooks derives package content from the current authorized source at review and publication. Chat packages include current Chat working files and eligible linked Artifact editing assets. Agent packages include portable configuration and assigned resources without working outputs. Project packages use the latest saved default branch source and direct assigned or local resources. Credentials and private execution history never transfer.
+Use `workspace.templates.createFromChat/Project(id)` to create an owned draft, or `draftFromChat/Project(id)` to read one without creating it. Update listing metadata, including an optional `liveUrl`; Playbooks derives package content from the current authorized source at review and publication. Chat packages include current Chat working files and eligible linked Artifact editing assets. Project packages use the latest saved default branch source and direct assigned or local resources. Credentials and private execution history never transfer.
 
 Call `workspace.templates.source(templateId)` to inspect the package summary, then `workspace.templates.publish(templateId, { bump: "minor" })` to publish (optional `patch`, `minor`, or `major`; default `patch`). The SDK reviews and binds current revisions automatically; a changed source returns a conflict rather than silently retrying. For an adopted Chat, `workspace.chats.templateSetup(chatId)` lists safe package resources; `templateSetupItem(chatId, category, key)` reads the exact immutable File, Design, or Skill before import. `workspace.chats.importTemplateResources(chatId, { category, keys, acknowledgment: true, idempotencyKey })` explicitly imports selected items; retry uncertain imports with the same key. Configure Connector and MCP access separately.
 
@@ -192,7 +192,7 @@ Only operations already supported by CLI are exposed; not every resource has eve
 | Project publication | `publication.get()`, `preflight()`, `publish()`, `releases.list/get/rollback/wait()` |
 | Workspace/Project Operators | `conversations`, `runs`; verified conversations provide messages, with Project messages scoped to a selected branch |
 
-`client.templates.list({ kind: 'project', view: 'discover' })` uses anonymous public discovery. Pass `kind: 'all'` to search across Chat, Agent, and Project Templates. Listing responses report the actual kind and can include `remixable` to indicate whether the published version can be remixed. `view: 'following'` requires an API key and `workspace: 'WORKSPACE_UUID'`; the SDK sends that value as the Workspace header and keeps it out of the query string.
+`client.templates.list({ kind: 'project', view: 'discover' })` uses anonymous public discovery. Pass `kind: 'all'` to search across Chat, Project, and Workspace Templates. Listing responses report the actual kind and can include `remixable` to indicate whether the published version can be remixed. `view: 'following'` requires an API key and `workspace: 'WORKSPACE_UUID'`; the SDK sends that value as the Workspace header and keeps it out of the query string.
 
 Examples of named actions:
 
@@ -217,9 +217,9 @@ Consequential methods are explicit programmatic actions: the SDK does not prompt
 
 ## Resource sharing
 
-Chats, Agents, and Projects belong to their Workspace. Human roles are Viewer, Editor, and Admin; new resources use Workspace visibility, and private resources require explicit grants. Use `client.session.sharedResources({ type, q, workspaceUuid, limit, cursor })` for accepted external grants. Search matches resource or Workspace names before pagination; `workspaceUuid` narrows existing access. The SDK result has `items` and `nextCursor`; it does not grant Workspace membership or navigation.
+Chats and Projects belong to their Workspace. Human roles are Viewer, Editor, and Admin; new resources use Workspace visibility, and private resources require explicit grants. Use `client.session.sharedResources({ type, q, workspaceUuid, limit, cursor })` for accepted external grants. Search matches resource or Workspace names before pagination; `workspaceUuid` narrows existing access. The SDK result has `items` and `nextCursor`; it does not grant Workspace membership or navigation.
 
-`client.resourceSharing(workspaceId, 'chats' | 'agents' | 'projects', resourceId)` provides `members()`, `grant(id, role)`, `updateGrant(id, role)`, `revoke(id)`, `setVisibility({ visibility, revision })`, and `invitations.list/create/resend/revoke`. Chat and Agent member IDs are User UUIDs; `revoke('self')` leaves a direct grant. Project creation uses a numeric User ID; update and revoke use the returned numeric collaborator ID. Resource invitation acceptance and ownership of independent Sites and Artifacts remain separate.
+`client.resourceSharing(workspaceId, 'chats' | 'projects', resourceId)` provides `members()`, `grant(id, role)`, `updateGrant(id, role)`, `revoke(id)`, `setVisibility({ visibility, revision })`, and `invitations.list/create/resend/revoke`. Chat member IDs are User UUIDs; `revoke('self')` leaves a direct grant. Project creation uses a numeric User ID; update and revoke use the returned numeric collaborator ID. Resource invitation acceptance and ownership of independent Sites and Artifacts remain separate.
 
 ## Workspace Inbox
 
@@ -328,7 +328,3 @@ Errors preserve `status`, `title`, `message`, `source`, and `debug`. HTTP reques
 ## Development
 
 From the repository root, use `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, and `pnpm build`. For local consumption, use the tarballs produced by `pnpm release:prepare 1.0.0`; they are validated outside workspace links. See the [workspace README](../../README.md) for coordinated releases and publication boundaries.
-
-### Agent static Sites
-
-Use `workspace.agents.reference(agentId).sites.list()` to list authorized static Sites sourced from an Agent. Site creation and source connection accept `{ type: "agent", id: agentUuid, componentKey: null }` through the existing Sites API. Review release options and preflight before explicitly releasing the selected source revision. The caller needs human Agent Owner/Admin content and configuration authority plus the destination Site permissions and API scopes. Agent organizational associations and application grants do not authorize publishing; runtime Agents keys cannot manage Sites.
