@@ -61,34 +61,41 @@ In backend code, authenticate the application user and derive a stable opaque su
 ```ts
 import { managedAgentRuntime } from '@playbooks/sdk';
 
-const conversations = managedAgentRuntime({
-  baseUrl: process.env.PLAYBOOKS_AGENTS_URL!,
-  apiKey: process.env.PLAYBOOKS_AGENTS_KEY!,
-  subject: authenticatedUser.subject,
-}, agentId);
-const conversation = await conversations.create({ idempotencyKey: conversationRequestId });
-const accepted = await conversations.send(conversation.uuid, {
-  text: 'Check my order status.',
-  idempotencyKey: messageRequestId,
-  operationGrant: {
-    capability: 'commerce-bigcommerce-orders',
-    operation: 'get_order',
-    args: { orderId: verifiedOrder.id, customerId: verifiedOrder.customerId },
-  },
-});
-const run = await conversations.execution(accepted.execution.id);
+async function checkOrder(input: {
+  subject: string;
+  agentId: string;
+  conversationRequestId: string;
+  messageRequestId: string;
+  verifiedOrder: { id: string; customerId: string };
+}) {
+  const conversations = managedAgentRuntime({
+    baseUrl: process.env.PLAYBOOKS_AGENTS_URL!,
+    apiKey: process.env.PLAYBOOKS_AGENTS_KEY!,
+    subject: input.subject,
+  }, input.agentId);
+  const conversation = await conversations.create({ idempotencyKey: input.conversationRequestId });
+  const accepted = await conversations.send(conversation.uuid, {
+    text: 'Check my order status.',
+    idempotencyKey: input.messageRequestId,
+    operationGrant: {
+      capability: 'commerce-bigcommerce-orders',
+      operation: 'get_order',
+      args: { orderId: input.verifiedOrder.id, customerId: input.verifiedOrder.customerId },
+    },
+  });
+  return conversations.execution(accepted.execution.id);
+}
 ```
 
 Verify the order belongs to the signed-in customer before constructing the grant. Set up a dedicated BigCommerce store-level API account with Orders read-only access in each environment where the Agent should use it. Use a sandbox store for Project testing and assign the intended store connection in Site settings. Pass credentials only through the platform's connection settings. The runtime checks the exact approved arguments and returns order status fields. A request without a grant has no application operation authority.
 
 Keep runtime keys in backend code. Reuse the same idempotency key only for the same request and subject. Read execution state, usage, and saved messages after acceptance. Use the scoped `control`, `retry`, `continueQueue`, or `cancel` operations when the run state allows it. Stream authorized events with `stream` or read conversation-owned bytes with `attachment`.
 
-## Project worker and Test execution
+## Project Test execution
 
-Select a child using its parent Project UUID and exactly one relationship UUID:
+Select a Test environment using its parent Project UUID and Test environment UUID:
 
 ```ts
-const projectAgent = await workspace.projects.get('PARENT_UUID', { agentId: 'AGENT_UUID' });
 const test = await workspace.projects.get('PARENT_UUID', { testId: 'TEST_ENVIRONMENT_UUID' });
 const preferences = await test.settings.get();
 const testRuns = await test.runs.list();

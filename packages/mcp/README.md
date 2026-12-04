@@ -54,11 +54,11 @@ Owned Template lifecycle tools `playbooks_workspace_template_unpublish`, `playbo
 
 ## Content and conversation state
 
-The `workspace` toolset covers Chat Sources and Artifacts, `project` covers Project Sources and Artifacts, and `core` covers Agent Sources and Artifacts. Source workflows list, get, preview, download, review copy targets, and copy exact versions into the File system. Copying requires a reviewed destination revision and path. Project copies also require `expectedBranchId` from the target. Use `playbooks_project_source_get` for a supplied Source and `playbooks_project_source` for Git source control. Agent Source mutations also support rename, duplicate, and confirmed deletion.
+The `workspace` toolset covers Chat Sources and Artifacts and the `project` toolset covers Project Sources and Artifacts. Source tools list, get, preview, download, review copy targets, and copy exact versions into the File system. Copying requires a reviewed destination revision and path. Project copies also require `expectedBranchId` from the target. Use `playbooks_project_source_get` for a supplied Source and `playbooks_project_source` for Git source control.
 
 Artifact workflows list and inspect retained versions, export selected versions, prepare from saved content, and update metadata. They also support opening, previewing, downloading, and registration. Byte operations return Base64. Use the SDK or direct CLI for larger files. MCP caps CLI output at 8 MiB, which allows roughly 6 MiB of raw bytes. Preview HTML and viewing information refer to the isolated Artifact host and are returned as data.
 
-Use `playbooks_workspace_messages` with `chat` and `conversation` to load Chat history. Pass the same targets, `meta.readObservedAt`, and the last reviewed message ID to `playbooks_workspace_chat_conversation_read` as `observedAt` and `throughMessageId`. Use zero for empty history. The `core` toolset includes Agent conversation read and unread tools and Agent Plan get, source, create, and revise. History reads preserve read state. Workspace Inbox receipts use their own tools.
+Use `playbooks_workspace_messages` with `chat` and `conversation` to load Chat history. Pass the same targets, `meta.readObservedAt`, and the last reviewed message ID to `playbooks_workspace_chat_conversation_read` as `observedAt` and `throughMessageId`. Use zero for empty history. History reads preserve read state. Workspace Inbox receipts use their own tools.
 
 Site deploy, redeploy, and rollback return an accepted release receipt. Inspect its UUID with `playbooks_site_release` to observe progress.
 
@@ -66,7 +66,7 @@ Site deploy, redeploy, and rollback return an accepted release receipt. Inspect 
 
 `playbooks_shared_resources` lists accepted external Chat, Project, and Artifact grants with `type`, `limit`, and `cursor`. Resource access tools in the `workspace` toolset use an explicit owning `workspace`, `kind`, and `resource`. They list direct members and invitations, change Workspace/private visibility with an exact revision, manage direct Viewer/Editor/Admin grants, and invite, resend, or revoke external invitations. Chat members use User UUIDs; Project grant creation uses a numeric User ID, while updates and revocation use returned collaborator IDs. Mutating tools require `confirm: true`; Server permissions remain authoritative.
 
-## Project Workflow
+## Run Project work
 
 Use `playbooks_workspace_list` to find an authorized Workspace, then call `playbooks_projects` with `{ "workspace": "WORKSPACE_UUID" }`.
 
@@ -155,8 +155,10 @@ The `workspace` toolset includes `playbooks_workspace_inbox`, `playbooks_workspa
 
 Marking a conversation read requires its UUID and `data.throughMessageId`, plus `data.branchId` for Project conversations. `read-all` requires `confirm: true` and applies across all accessible Workspace conversations, not the current filters. These tools acknowledge receipts without approving requests or executing work.
 
-## Agent and Test targets
+## Managed Agent conversations and Project Tests
 
-Project tools accept mutually exclusive `targetAgent` and `targetTest` UUIDs with the parent `project` and authorized `workspace`. They use the same child-scoped CLI and SDK operations and never fall back to parent execution. Tools for unsupported capabilities return server errors.
+Use `playbooks_project_agent_conversation_list` with the owning `project` or `playbooks_site_agent_conversation_list` with the owning `site`. Supply the exact managed `agent` and authorized `workspace` for either tool.
+
+Project tools that support Test execution accept a `targetTest` UUID with the parent `project` and authorized `workspace`. They stay in the selected Test environment. Tools for unsupported capabilities return server errors.
 
 The `operator` toolset includes run control/cancel/replace, conversation create/fork, and structured message responses. The `project` toolset includes Test inventory, operation inspection, create/action, and child usage/budget tools. Test management takes parent `project` plus `test`; it does not accept an execution target. Preserve request/idempotency keys on retries and provide current revisions and explicit confirmation where required. Read-only mode excludes all mutation tools. Tool results preserve server admission reasons, operation references and evidence; acceptance is not execution completion.
