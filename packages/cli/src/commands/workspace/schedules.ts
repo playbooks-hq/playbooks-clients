@@ -13,7 +13,7 @@ export const getChatSchedule = async (options: any) => {
 };
 export const previewChatSchedule = async (options: any) => {
 	const { workspaceResource } = await workspaceContext(options);
-	const data = await input(options, ['frequency', 'weekday', 'monthDay', 'time', 'timezone']);
+	const data = await input(options, ['frequency', 'intervalMinutes', 'weekday', 'monthDay', 'time', 'timezone']);
 	return sdkEnvelope(await workspaceResource.chatSchedules.preview(data));
 };
 export const createChatSchedule = async (options: any) => {
@@ -28,6 +28,7 @@ export const createChatSchedule = async (options: any) => {
 		'attachments',
 		'enabled',
 		'frequency',
+		'intervalMinutes',
 		'weekday',
 		'monthDay',
 		'time',

@@ -47,9 +47,9 @@ cli
 for (const kind of ['project', 'site'] as const) {
 	cli
 		.command(`${kind} agent conversation`)
-		.describe('List scoped builder conversations in the selected environment.')
-		.option(`--${kind}`, 'Exact environment UUID.')
-		.option('--agent', 'Agent UUID.')
+		.describe('List your builder conversations for the selected Project or Site Agent.')
+		.option(`--${kind}`, 'Exact owning Project or Site UUID.')
+		.option('--agent', 'Managed Agent UUID in the selected environment.')
 		.option('--workspace', 'Owning Workspace UUID.')
 		.action(run(managedAgentConversation(kind, 'list')));
 	for (const [operation, description] of [
@@ -65,8 +65,8 @@ for (const kind of ['project', 'site'] as const) {
 		const command = cli
 			.command(`${kind} agent conversation ${operation}`)
 			.describe(description)
-			.option(`--${kind}`, 'Exact environment UUID.')
-			.option('--agent', 'Agent UUID.')
+			.option(`--${kind}`, 'Exact owning Project or Site UUID.')
+			.option('--agent', 'Managed Agent UUID in the selected environment.')
 			.option('--workspace', 'Owning Workspace UUID.');
 		if (['get', 'messages', 'send', 'cancel', 'retry'].includes(operation))
 			command.option('--conversation', 'Scoped conversation UUID.');
@@ -84,7 +84,7 @@ for (const [name, description, operation] of [
 	['grant', 'Grant direct access to a person.', 'grant'],
 	['update-grant', 'Change a direct grant.', 'update-grant'],
 	['revoke', 'Remove a direct grant; use --member self to leave a resource.', 'revoke'],
-	['invite', 'Invite an external person to this resource.', 'invite'],
+	['invite', 'Invite an external person to use this same resource.', 'invite'],
 	['resend', 'Resend a resource invitation.', 'resend'],
 	['revoke-invitation', 'Revoke a pending resource invitation.', 'revoke-invitation'],
 ] as const) {
@@ -415,10 +415,14 @@ for (const [command, description, handler] of [
 }
 
 const siteOperations = [
-	['site agent-access', 'Inspect Site production access to Workspace Agents.', site.getAgentAccess],
+	[
+		'site agent-access',
+		'Inspect application runtime access to managed Agents in this Site release.',
+		site.getAgentAccess,
+	],
 	[
 		'site agent-access update',
-		'Enable or disable Site access to Workspace Agents.',
+		'Enable or disable application runtime access to managed Agents in this Site release.',
 		site.updateAgentAccess,
 		null,
 		true,
@@ -426,7 +430,7 @@ const siteOperations = [
 	],
 	[
 		'site agent-access rotate',
-		'Rotate Site Agent runtime credentials; requires a release update.',
+		'Rotate Site-scoped Agent runtime credentials. A release update is required.',
 		site.rotateAgentAccess,
 		null,
 		false,
@@ -582,7 +586,7 @@ cli.command('logout').describe('Remove stored credentials and context.').action(
 // Templates
 cli
 	.command('templates')
-	.describe('Explore public templates.')
+	.describe('Discover published Chat, Project, and Workspace templates in Explore.')
 	.option('--query', 'Search text.')
 	.option('--page', 'Zero-based page.')
 	.option('--page-size', 'Records per page.')
@@ -591,13 +595,13 @@ cli
 	.option('--include', 'Comma-separated relations: categories, license, stats.')
 	.option('--category', 'One active category UUID from the returned facets.')
 	.option('--kind', 'Template kind: all, project, chat, or workspace.')
-	.example('templates --kind project --view discover')
+	.example('templates --kind project --view discover --query portal --json')
 	.example('templates --kind chat')
 	.action(run(templates.listTemplates));
 
 cli
 	.command('template')
-	.describe('Get a public template.')
+	.describe('Inspect a published Chat, Project, or Workspace template listing.')
 	.option('--template', 'Template identifier.')
 	.option('--include', 'Comma-separated relations: categories, license, stats.')
 	.action(run(templates.getTemplate));
@@ -605,7 +609,7 @@ cli
 // Categories
 cli
 	.command('categories')
-	.describe('Explore categories.')
+	.describe('Browse template categories in Explore.')
 	.option('--query', 'Search text.')
 	.option('--page', 'Zero-based page.')
 	.option('--page-size', 'Records per page.')
@@ -615,7 +619,7 @@ cli
 // Collections
 cli
 	.command('collections')
-	.describe('Explore collections.')
+	.describe('Browse template collections in Explore.')
 	.option('--query', 'Search text.')
 	.option('--page', 'Zero-based page.')
 	.option('--page-size', 'Records per page.')
@@ -625,7 +629,7 @@ cli
 // Creators
 cli
 	.command('creators')
-	.describe('Explore public creators.')
+	.describe('Browse public creator profiles in Explore.')
 	.option('--query', 'Search text.')
 	.option('--page', 'Zero-based page.')
 	.option('--page-size', 'Records per page.')
@@ -704,7 +708,7 @@ cli
 
 cli
 	.command('workspace chat template setup')
-	.describe('Inspect importable resources and connection setup from an adopted Chat Template.')
+	.describe('Inspect resources and connection setup for a Chat created by remixing a template.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--chat', 'Adopted Chat UUID.')
 	.action(run(workspace.getChatTemplateSetup));
@@ -720,7 +724,9 @@ cli
 
 cli
 	.command('workspace chat template import')
-	.describe('Explicitly import selected Files, Designs, or Skills from an adopted Chat Template.')
+	.describe(
+		'Import selected Files, Designs, or Skills from a remixed Chat’s template into its Workspace. Remix restores Chat working files separately.',
+	)
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--chat', 'Adopted Chat UUID.')
 	.option('--data', 'JSON category, keys, acknowledgment, and stable idempotencyKey or - for stdin.')
@@ -840,7 +846,7 @@ cli
 
 cli
 	.command('workspace template publish')
-	.describe('Publish a template version to the marketplace.')
+	.describe('Publish a reviewed, reusable template version on the Marketplace.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--template', 'Template identifier.')
@@ -858,7 +864,7 @@ cli
 cli
 	.command('workspace template remix')
 	.describe(
-		'Remix a published resource into the selected Workspace. Remix Workspace templates through Explore in the app.',
+		'Remix an eligible Chat or Project template into an independent resource. Install Workspace templates in Explore to create a new Workspace.',
 	)
 	.option('--data', 'JSON object or - for stdin; include versionId and idempotencyKey.')
 	.option('--yes', 'Confirm this operation.', false)
@@ -1583,11 +1589,19 @@ cli
 	.action(run(project.updateProjectSkill));
 
 for (const [name, description, handler] of [
-	['project agent-access', 'Inspect Project development access to Workspace Agents.', project.getAgentAccess],
-	['project agent-access update', 'Enable or disable Project access to Workspace Agents.', project.updateAgentAccess],
+	[
+		'project agent-access',
+		'Inspect application runtime access to managed Agents defined in this Project.',
+		project.getAgentAccess,
+	],
+	[
+		'project agent-access update',
+		'Enable or disable application runtime access to managed Agents defined in this Project.',
+		project.updateAgentAccess,
+	],
 	[
 		'project agent-access rotate',
-		'Rotate Project Agent runtime credentials; requires Sandbox restart.',
+		'Rotate Project-scoped Agent runtime credentials. A Sandbox restart is required.',
 		project.rotateAgentAccess,
 	],
 ] as const) {
@@ -1648,7 +1662,7 @@ cli
 	.option('--project', 'Project identifier.')
 	.option('--target-test', 'Test UUID under this Project.')
 	.option('--page', 'Zero-based page (default 0).')
-	.option('--page-size', 'Records per page (1-100 for operational projects).')
+	.option('--page-size', 'Records per page.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--sort', 'Sort field:asc|desc; fields: id, createdAt, updatedAt.')
 	.action(run(project.listProjectConnectors));

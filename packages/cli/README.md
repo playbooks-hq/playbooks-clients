@@ -89,20 +89,23 @@ Use `artifacts` and `artifact versions` to find the Artifact and version IDs. Us
 
 `playbooks resource members|invitations|visibility|grant|update-grant|revoke|invite|resend|revoke-invitation` addresses a selected `--kind chats|projects`, `--resource` UUID, and owning `--workspace` UUID. Mutations require `--yes`; visibility takes `--data '{"visibility":"private","revision":1}'`. Grant/update takes `--member` and `--data '{"role":"editor"}'`. Project grant creation uses a numeric User ID, while update/revoke use the returned numeric collaborator ID. Chat members use User UUIDs; `--member self` removes your own direct grant. Invitations use an email and role, and resend/revoke use `--invitation`. Server authorization remains authoritative.
 
-## Scripts and Discovery
+## Explore templates and publish to the Marketplace
 
 ```sh
 playbooks projects --json --select uuid,name,status
-playbooks templates --kind project --view discover --query portal
+playbooks templates --kind project --view discover --query portal --json
+playbooks template --template TEMPLATE_UUID --json
 playbooks templates --kind project --view following --workspace YOUR_WORKSPACE_UUID
 playbooks project update --project abc --data '{"description":"Customer support app"}'
 ```
 
-Public discovery uses `templates`, `categories`, `collections`, and `creators`. Use `templates --kind all` to include Chat, Project, and Workspace listings. `templates` accepts one category UUID from the returned facets. The Following view uses your developer key and the selected Workspace, or an explicit `--workspace`; other views use anonymous public discovery. Creators are public Workspace profiles. Owned Templates are separate: use `workspace templates`.
+Browse work published to the Marketplace through `templates`, `categories`, `collections`, and `creators`. Pass a listing UUID from the results to `template` to inspect it. Use `templates --kind all` to include Chat, Project, and Workspace listings. `templates` accepts one category UUID from the returned facets. The Following view uses your developer key and the selected Workspace, or an explicit `--workspace`; other views use anonymous public discovery. Creators are public Workspace profiles. Owned Templates are separate: use `workspace templates`.
 
-Template drafts start with `workspace chat|project template create --chat|--project ID`; the matching `draft` commands read without creating. `workspace template update --template ID --data -` changes listing metadata, including optional `liveUrl`. Playbooks derives package content from the current authorized source. Review `workspace template source --template ID`, then run `workspace template publish --template ID --yes` (optional `--data '{"bump":"minor"}'`); the CLI obtains and binds current revisions automatically. Review conflicts before retrying. `workspace template unpublish|archive|restore|delete --template ID --yes` uses an empty request body and explicit confirmation.
+Publish a template to offer a reviewed, reusable version. To share the existing Chat or Project with another person, use `resource invite` under Resource sharing. Template drafts start with `workspace chat|project template create --chat|--project ID`; the matching `draft` commands read without creating. `workspace template update --template ID --data -` changes listing metadata, including optional `liveUrl`. Playbooks derives package content from the current authorized source. Review `workspace template source --template ID`, then run `workspace template publish --template ID --yes` (optional `--data '{"bump":"minor"}'`); the CLI obtains and binds current revisions automatically. Review conflicts before retrying. `workspace template unpublish|archive|restore|delete --template ID --yes` uses an empty request body and explicit confirmation.
 
-After a Chat remix, `workspace chat template setup --chat ID` lists importable Files, Designs, and Skills plus connection setup requirements. Read each selected item with `workspace chat template item --chat ID --category files --key PACKAGE_KEY` before `workspace chat template import --chat ID --data '{"category":"files","keys":["PACKAGE_KEY"],"acknowledgment":true,"idempotencyKey":"UUID"}' --yes`. Retry an uncertain import with the same key. Connector and MCP access requires separate setup.
+Use `workspace template remix --template TEMPLATE_UUID --workspace DESTINATION_WORKSPACE_UUID --data ... --yes` with the published `versionId` and a stable `idempotencyKey`. An eligible Chat or Project template creates an independent resource in the selected Workspace. To install a Workspace template, use Explore in the app. It creates a new private Workspace.
+
+After a Chat remix, `workspace chat template setup --chat ID` lists importable Files, Designs, and Skills plus connection setup requirements. Import installs selected resources in the destination Workspace without assigning them to the Chat. The remix already restores eligible working files and Artifact editing assets into the Chat. Read each selected item with `workspace chat template item --chat ID --category files --key PACKAGE_KEY` before `workspace chat template import --chat ID --data '{"category":"files","keys":["PACKAGE_KEY"],"acknowledgment":true,"idempotencyKey":"UUID"}' --yes`. Retry an uncertain import with the same key. Connector and MCP access requires separate setup.
 
 Use category identifiers returned by `categories`; example identifiers are placeholders. Supported lists accept `--sort name:asc` or another field and direction shown in their help.
 
@@ -180,7 +183,9 @@ Use the actual loaded message ID when marking read; Project conversations also r
 
 ## Managed Agent builder conversations and Project Tests
 
-Use `project agent conversation` with `--project`, or `site agent conversation` with `--site`, and select the managed Agent with `--agent`. Builder conversations belong to the authenticated person in the selected environment.
+Use `project agent conversation` with `--project`, or `site agent conversation` with `--site`, and select the managed Agent with `--agent`. Builder conversations belong to the authenticated person in the selected environment. A Project defines its managed Agents. A Site exposes the Agent definitions included in its selected release.
+
+`project agent-access` and `site agent-access` inspect application runtime access in that exact Project development or Site production environment. The matching `update` commands enable or disable runtime access for that environment. Builder conversations use the scoped commands above.
 
 Read a released Agent with `site agent settings --site SITE_UUID --agent AGENT_UUID`. Use the returned `settingsRevision` as `expectedRevision` in `site agent settings update --yes --data ...`. Supply `enabled` to disable or restore the Agent and `bindings` to set the exact Site connection overrides. An empty array restores inherited connections. The released Agent’s definition revision is separate from these settings.
 

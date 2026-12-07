@@ -62,16 +62,17 @@ export interface ProjectData {
 	description?: string | null;
 	thumbnail?: string | null;
 	status?: string;
-	executionProfile?: 'application' | 'operational' | 'test';
+	executionProfile?: 'application' | 'test';
 	parentProjectId?: number | null;
 	resourceRevision?: string;
 	childContext?: {
-		profile: 'operational' | 'test';
+		profile: 'test';
 		executionProjectId: number;
 		parentProjectId: number;
 		parentId: string;
-		agentId?: string;
-		testId?: string;
+		parentName: string;
+		projectTestId: number;
+		testId: string;
 	};
 	workspaceId?: number | null;
 	promptId?: number | null;
@@ -202,20 +203,23 @@ export interface ScheduleAttachment {
 	mediaId: number;
 }
 
-export interface ChatScheduleTiming {
-	frequency: 'daily' | 'weekly' | 'monthly';
-	weekday?: number | null;
-	monthDay?: number | null;
-	time: string;
-	timezone: string;
-}
-export interface ChatScheduleInput extends ChatScheduleTiming {
+export type ChatScheduleTiming =
+	| { frequency: 'interval'; intervalMinutes: number }
+	| { frequency: 'manual'; time?: string; timezone?: string }
+	| {
+			frequency: 'daily' | 'weekdays' | 'weekly' | 'monthly';
+			weekday?: number | null;
+			monthDay?: number | null;
+			time: string;
+			timezone: string;
+	  };
+export type ChatScheduleInput = ChatScheduleTiming & {
 	name: string;
 	instructions: string;
 	references?: ScheduleReference[];
 	attachments?: ScheduleAttachment[];
 	enabled: boolean;
-}
+};
 export type ChatScheduleCreate = ChatScheduleInput & {
 	idempotencyKey: string;
 	originConversationId?: string;

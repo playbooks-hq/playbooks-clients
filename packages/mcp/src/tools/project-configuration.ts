@@ -521,7 +521,7 @@ export const projectConfigurationTools: ToolDefinition[] = [
 			},
 			pageSize: {
 				flag: 'page-size',
-				description: 'Records per page (1-100 for operational projects).',
+				description: 'Records per page.',
 				kind: 'number',
 			},
 			workspace: {

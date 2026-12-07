@@ -26,12 +26,12 @@ export const workspaceSchedulesTools: ToolDefinition[] = [
 	{
 		command: 'workspace chat-schedule preview',
 		description:
-			'Preview the next three times using daily, weekly or monthly recurrence and an IANA timezone. Does not schedule work.',
+			'Preview up to three times using calendar recurrence with an IANA timezone or elapsed interval with intervalMinutes. This only previews timing.',
 		toolset: 'workspace',
 		readOnly: true,
 		destructive: false,
 		options: { workspace: { flag: 'workspace', description: 'Explicit Workspace UUID.', required: true } },
-		dataFields: ['frequency', 'weekday', 'monthDay', 'time', 'timezone'],
+		dataFields: ['frequency', 'intervalMinutes', 'weekday', 'monthDay', 'time', 'timezone'],
 		dataOptional: false,
 	},
 	{
@@ -59,6 +59,7 @@ export const workspaceSchedulesTools: ToolDefinition[] = [
 			'attachments',
 			'enabled',
 			'frequency',
+			'intervalMinutes',
 			'weekday',
 			'monthDay',
 			'time',

@@ -60,7 +60,7 @@ export class Project extends Resource<ProjectData> {
 	declare readonly id: number;
 	declare readonly uuid: string;
 	declare readonly name: string;
-	declare readonly executionProfile?: 'application' | 'operational' | 'test';
+	declare readonly executionProfile?: 'application' | 'test';
 	#transport: Transport;
 	#path: string;
 	constructor(transport: Transport, data: ProjectData, path?: string) {
