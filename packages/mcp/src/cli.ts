@@ -85,7 +85,7 @@ export class CliRunner {
 		) {
 			throw new AdapterError(
 				503,
-				'The installed CLI is incompatible with the enabled tools. Install the complete Workspace/Project rewrite; the legacy 0.16.1 artifact is unsupported.',
+				'The installed CLI is incompatible with the enabled tools. Reinstall Playbooks MCP with its packaged CLI dependency.',
 			);
 		}
 	}

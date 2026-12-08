@@ -5,7 +5,7 @@ import type { Identifier, RecordData } from 'src/types.js';
 export type CustomerArtifactType =
 	| 'document'
 	| 'presentation'
-	| 'diagram'
+	| 'whiteboard'
 	| 'website'
 	| 'interactive-experience'
 	| 'other';

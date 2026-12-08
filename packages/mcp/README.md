@@ -24,10 +24,10 @@ Complete sign-in in your browser before starting MCP. The installer also accepts
 ## Configuration
 
 ```sh
-npx -y @playbooks/mcp
-npx -y @playbooks/mcp --toolsets core,operator,discovery,project
-npx -y @playbooks/mcp --toolsets all --read-only
-npx -y @playbooks/mcp --config /absolute/path/config.json
+npx -y @playbooks/mcp@2.0.0
+npx -y @playbooks/mcp@2.0.0 --toolsets core,operator,discovery,project
+npx -y @playbooks/mcp@2.0.0 --toolsets all --read-only
+npx -y @playbooks/mcp@2.0.0 --config /absolute/path/config.json
 ```
 
 The default config is `~/.config/playbooks/config.json`. Use the same `--config` path when authenticating with the CLI. The config is fixed for an MCP connection; tools cannot change credentials or saved Workspace selection.
@@ -98,7 +98,7 @@ For Claude (`~/.claude.json`) and Cursor (`~/.cursor/mcp.json`), merge this entr
 ```json
 {
   "mcpServers": {
-    "playbooks": { "command": "npx", "args": ["-y", "@playbooks/mcp"] }
+    "playbooks": { "command": "npx", "args": ["-y", "@playbooks/mcp@2.0.0"] }
   }
 }
 ```
@@ -108,7 +108,7 @@ For Codex (`~/.codex/config.toml`):
 ```toml
 [mcp_servers.playbooks]
 command = "npx"
-args = ["-y", "@playbooks/mcp"]
+args = ["-y", "@playbooks/mcp@2.0.0"]
 ```
 
 For VS Code project configuration (`.vscode/mcp.json`):
@@ -116,7 +116,7 @@ For VS Code project configuration (`.vscode/mcp.json`):
 ```json
 {
   "servers": {
-    "playbooks": { "type": "stdio", "command": "npx", "args": ["-y", "@playbooks/mcp"] }
+    "playbooks": { "type": "stdio", "command": "npx", "args": ["-y", "@playbooks/mcp@2.0.0"] }
   }
 }
 ```
@@ -133,7 +133,7 @@ pnpm typecheck
 
 Point a development MCP client at `node /absolute/path/playbooks-clients/packages/mcp/dist/index.cjs` after explicitly building the package. The adapter resolves the installed CLI package's declared executable; it does not fall back to a global CLI. No sibling checkout is read at runtime.
 
-All three packages share one version. `workspace:*` dependencies become exact matching versions in packed artifacts. Run `pnpm release:prepare 1.0.0` from the workspace root to validate SDK → CLI → MCP, including initialization and tool discovery from an isolated installation. Runtime startup also verifies that the installed CLI supports every enabled tool. Publication is a separate operation; see the workspace release instructions.
+All three packages share one version. `workspace:*` dependencies become exact matching versions in packed artifacts. Run `pnpm release:prepare 2.0.0` from the workspace root to validate SDK → CLI → MCP, including initialization and tool discovery from an isolated installation. Runtime startup also verifies that the installed CLI supports every enabled tool. Publication is a separate operation; see the workspace release instructions.
 
 Platform test authoring belongs to `playbooks-auto` under separate scope. Live mutations and external-provider checks require an authorized environment. Static checks do not establish live execution acceptance.
 

@@ -87,7 +87,7 @@ The run manifest records individual scenario outcomes, untested areas, elapsed t
 All packages share one version. Internal `workspace:*` dependencies become exact versions in tarballs.
 
 ```sh
-pnpm release:prepare 1.0.0
+pnpm release:prepare
 ```
 
 This updates all manifest versions, refreshes the workspace lockfile, runs lint/type checks, builds SDK → CLI → MCP, and packs into ignored `artifacts/<version>/`. It validates packed manifests and installs all three tarballs in a temporary directory to verify ESM/CommonJS imports and declarations, CLI help/version, and MCP initialization and tool discovery. Installation may require registry access. The temporary installation is removed afterward. `release.json` records artifact SHA-512 integrity in publication order only after verification succeeds. Python preparation also synchronizes its version, builds a wheel and source distribution, and adds their SHA-512 integrity to `release.json`. The isolated compatibility verifier covers the npm artifacts; Python distribution construction does not establish runtime or live platform acceptance. No package is published and no Git tag is created.

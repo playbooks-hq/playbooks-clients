@@ -115,7 +115,7 @@ export const workspaceChatsTools: ToolDefinition[] = [
 	{
 		command: 'workspace chat update',
 		description:
-			'Rename, archive, restore or delete a Chat using its current revision. Delete requires its exact name in confirmation and deletes its schedules. Archive pauses schedules; restore leaves them paused. Active work must finish or be canceled',
+			'Rename, archive, restore or delete a Chat using its current revision. Deletion requires the exact Chat name in confirmation. Schedules stay in place. A schedule targeting this Chat cannot run while it is archived or after deletion and will not switch destinations.',
 		toolset: 'workspace',
 		readOnly: false,
 		destructive: true,

@@ -29,11 +29,13 @@ export const updateWorkspaceChat = async (options: any) => {
 	const { workspaceReference, workspaceUuid } = await workspaceReferenceContext(options);
 	const chat = identifier(options.chat);
 	const data = await input(options, ['revision', 'action', 'name', 'confirmation']);
-	if (['archive', 'delete'].includes(data.action))
+	if (data.action === 'archive' || data.action === 'delete') {
+		const deleting = data.action === 'delete';
 		await confirm(
 			options,
-			`${data.action} Chat ${chat} in Workspace ${workspaceUuid}? Its schedules will be ${data.action === 'delete' ? 'deleted' : 'paused'}.`,
+			`${deleting ? 'Delete' : 'Archive'} Chat ${chat} in Workspace ${workspaceUuid}? Schedules stay in place. Schedules targeting this Chat cannot run here ${deleting ? 'after deletion' : 'while it is archived'} and will not switch to another destination.`,
 		);
+	}
 	return sdkEnvelope(await workspaceReference.chats.update(chat, data));
 };
 export const fileSystem = async (options: any, operation = 'get') => {

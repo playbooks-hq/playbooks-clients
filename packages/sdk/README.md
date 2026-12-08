@@ -334,4 +334,4 @@ Errors preserve `status`, `title`, `message`, `source`, and `debug`. HTTP reques
 
 ## Development
 
-From the repository root, use `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, and `pnpm build`. For local consumption, use the tarballs produced by `pnpm release:prepare 1.0.0`; they are validated outside workspace links. See the [workspace README](../../README.md) for coordinated releases and publication boundaries.
+From the repository root, use `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, and `pnpm build`. For local consumption, use the tarballs produced by `pnpm release:prepare`; they are validated outside workspace links. See the [workspace README](../../README.md) for coordinated releases and publication boundaries.

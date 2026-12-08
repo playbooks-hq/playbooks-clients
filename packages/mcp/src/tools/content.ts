@@ -4,7 +4,7 @@ import { z } from 'zod';
 const text = z.string().min(1);
 const numericId = z.number().int().positive();
 const customerArtifactType = z
-	.enum(['document', 'presentation', 'diagram', 'website', 'interactive-experience', 'other'])
+	.enum(['document', 'presentation', 'whiteboard', 'website', 'interactive-experience', 'other'])
 	.optional();
 const paths = z.array(text).min(1);
 const routingMode = z.enum(['files', 'spa']).optional();

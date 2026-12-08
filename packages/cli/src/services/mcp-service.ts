@@ -1,10 +1,11 @@
 import os from 'node:os';
 import Path from 'node:path';
 
+import { version } from 'package.json';
 import { checkOrCreateFile, readFile, writeFile } from 'src/utils/fs';
 
 const PLAYBOOKS_MCP_SERVER_NAME = 'playbooks';
-const PLAYBOOKS_MCP_PACKAGE = '@playbooks/mcp';
+const PLAYBOOKS_MCP_PACKAGE = `@playbooks/mcp@${version}`;
 
 export const createPlaybooksMcpServerConfig = (platform: NodeJS.Platform = process.platform) => {
 	if (platform === 'win32') {

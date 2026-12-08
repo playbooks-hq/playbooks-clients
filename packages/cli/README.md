@@ -10,7 +10,7 @@ Manage Playbooks resources from your terminal. Use a saved workspace or pass `--
 Requires Node.js 22.12 or newer.
 
 ```sh
-npm install --global @playbooks/cli
+npm install --global @playbooks/cli@2.0.0
 ```
 
 ## Connect
@@ -127,7 +127,7 @@ Resource lists are always paginated: `--page` defaults to 0 and `--page-size` de
 
 Project logs use cursor pagination: `playbooks project logs --project abc --query error --page-size 50`. Pass the returned `meta.nextCursor` as `--cursor` to fetch the next page; a null cursor means there is no next page. Logs accept `--cursor` and `--page-size`, with sizes from 1–100 (default 20).
 
-Workspace context is stored in `~/.config/playbooks/config.json`, with separately protected credentials alongside it. Use `--config <path>` consistently for isolated automation contexts. Environment keys are never saved. Previously saved project identifiers are ignored; existing workspace selection and credentials remain usable.
+Workspace context is stored in `~/.config/playbooks/config.json`, with separately protected credentials alongside it. Use `--config <path>` consistently for isolated automation contexts. Environment keys are never saved. Pass `--project` explicitly when a command targets an existing Project.
 
 ## Find Commands
 
