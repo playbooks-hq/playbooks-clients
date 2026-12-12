@@ -57,7 +57,7 @@ export async function cliChecks(state: Json, config: string) {
   ]);
   assert.equal(page.code, 0);
   assert.equal(JSON.parse(page.stdout).meta.page, 0);
-  for (const kind of ["chat", "project"] as const) {
+  for (const kind of ["artifact", "site", "workspace"] as const) {
     const templates = await cli(config, [
       "templates",
       "--kind",
@@ -82,7 +82,7 @@ export async function cliChecks(state: Json, config: string) {
     unsupportedTemplateKind.stderr || unsupportedTemplateKind.stdout,
   ).error;
   assert.equal(templateKindError.status, 422);
-  assert.match(templateKindError.description, /project, agent, chat/);
+  assert.match(templateKindError.description, /artifact, site, workspace/);
   const invalid = await cli(
     config,
     ["project", "update", ...scope, "--data", "-"],

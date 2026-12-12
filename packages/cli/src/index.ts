@@ -167,12 +167,20 @@ for (const { owner, command: prefix } of contentOwners) {
 			.option('--workspace', 'Owning Workspace UUID; defaults to saved workspace.')
 			.option(`--${owner}`, 'Owning resource UUID.');
 		if (['list', 'versions'].includes(operation)) command.option('--page', 'Zero-based page.');
-		if (operation === 'list') command.option('--query', 'Search Artifact names.');
+		if (operation === 'list')
+			command.option('--query', 'Search Artifact names.').option('--artifact-kind', 'Retained Artifact kind.');
 		if (!['list', 'register', 'prepare'].includes(operation)) command.option('--artifact', 'Artifact ID.');
 		if (['get', 'open', 'preview', 'export', 'download'].includes(operation)) {
 			command.option('--version', 'Exact Artifact version ID; defaults to current.');
 			checkpointCommands.add(name);
 		}
+		if (operation === 'export' || operation === 'download')
+			command
+				.option('--format', 'Export format supported by the selected Artifact.')
+				.option('--sheet-id', 'Exact sheet ID for a spreadsheet export.')
+				.option('--edition-id', 'Exact edition ID for a Briefing export.')
+				.option('--page-id', 'Exact page ID for a Design export.')
+				.option('--frame-id', 'Exact frame ID for a Design export.');
 		if (['register', 'prepare', 'update'].includes(operation))
 			command.option('--data', 'Reviewed JSON for this Artifact operation, or - for stdin.');
 		command.action(run(artifactOperation(owner, operation)));
@@ -586,7 +594,7 @@ cli.command('logout').describe('Remove stored credentials and context.').action(
 // Templates
 cli
 	.command('templates')
-	.describe('Discover published Chat, Project, and Workspace templates in Explore.')
+	.describe('Discover published Artifact, Site, and Workspace templates in Explore.')
 	.option('--query', 'Search text.')
 	.option('--page', 'Zero-based page.')
 	.option('--page-size', 'Records per page.')
@@ -594,14 +602,14 @@ cli
 	.option('--workspace', 'Workspace UUID for Following; defaults to the selected Workspace.')
 	.option('--include', 'Comma-separated relations: categories, license, stats.')
 	.option('--category', 'One active category UUID from the returned facets.')
-	.option('--kind', 'Template kind: all, project, chat, or workspace.')
-	.example('templates --kind project --view discover --query portal --json')
-	.example('templates --kind chat')
+	.option('--kind', 'Template kind: all, artifact, site, or workspace.')
+	.example('templates --kind artifact --view discover --query portal --json')
+	.example('templates --kind site')
 	.action(run(templates.listTemplates));
 
 cli
 	.command('template')
-	.describe('Inspect a published Chat, Project, or Workspace template listing.')
+	.describe('Inspect a published Artifact, Site, or Workspace template listing.')
 	.option('--template', 'Template identifier.')
 	.option('--include', 'Comma-separated relations: categories, license, stats.')
 	.action(run(templates.getTemplate));
@@ -689,22 +697,8 @@ cli
 
 cli
 	.command('workspace chat template')
-	.describe('Manage Chat Template drafts: create, draft, setup, item, or import.')
+	.describe('Inspect or import resources from a previously adopted Chat template.')
 	.action(run(async () => cli.help('workspace chat template')));
-
-cli
-	.command('workspace chat template create')
-	.describe('Create or return a private draft Template for an authorized Chat.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--chat', 'Source Chat UUID.')
-	.action(run(workspace.createChatTemplate));
-
-cli
-	.command('workspace chat template draft')
-	.describe('Read the owned draft Template for a Chat, if one exists.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--chat', 'Source Chat UUID.')
-	.action(run(workspace.getChatTemplateDraft));
 
 cli
 	.command('workspace chat template setup')
@@ -732,20 +726,6 @@ cli
 	.option('--data', 'JSON category, keys, acknowledgment, and stable idempotencyKey or - for stdin.')
 	.option('--yes', 'Confirm the import.', false)
 	.action(run(workspace.importChatTemplateResources));
-
-cli
-	.command('workspace project template create')
-	.describe('Create or return a private draft Template for an authorized Project.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--project', 'Source Project UUID.')
-	.action(run(workspace.createProjectTemplate));
-
-cli
-	.command('workspace project template draft')
-	.describe('Read the owned draft Template for a Project, if one exists.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--project', 'Source Project UUID.')
-	.action(run(workspace.getProjectTemplateDraft));
 
 cli
 	.command('project channels')
@@ -845,34 +825,6 @@ cli
 	.action(run(workspace.updateTemplate));
 
 cli
-	.command('workspace template publish')
-	.describe('Publish a reviewed, reusable template version on the Marketplace.')
-	.option('--data', 'JSON object or - for stdin.')
-	.option('--yes', 'Confirm this operation.', false)
-	.option('--template', 'Template identifier.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.example('workspace template publish --template abc --yes')
-	.action(run(workspace.publishTemplate));
-
-cli
-	.command('workspace template source')
-	.describe('Review the exact source and package inventory before publishing a template.')
-	.option('--template', 'Template identifier.')
-	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.action(run(workspace.reviewTemplateSource));
-
-cli
-	.command('workspace template remix')
-	.describe(
-		'Remix an eligible Chat or Project template into an independent resource. Install Workspace templates in Explore to create a new Workspace.',
-	)
-	.option('--data', 'JSON object or - for stdin; include versionId and idempotencyKey.')
-	.option('--yes', 'Confirm this operation.', false)
-	.option('--template', 'Template identifier.')
-	.option('--workspace', 'Destination Workspace identifier; defaults to saved workspace.')
-	.action(run(workspace.remixTemplate));
-
-cli
 	.command('workspace templates')
 	.describe('List owned templates.')
 	.option('--query', 'Search text.')
@@ -882,9 +834,9 @@ cli
 	.option('--sort', 'Sort field:asc|desc; fields: id, name, createdAt, updatedAt.')
 	.option('--include', 'Comma-separated relations: categories, license, stats.')
 	.option('--category', 'Category identifier from categories.')
-	.option('--kind', 'Template kind: project, chat, or workspace.')
-	.example('workspace templates --category business --kind project')
-	.example('workspace templates --kind chat')
+	.option('--kind', 'Template kind: artifact, site, workspace, or a historical chat or project listing.')
+	.example('workspace templates --category business --kind artifact')
+	.example('workspace templates --kind site')
 	.action(run(workspace.listTemplates));
 
 cli
@@ -2340,7 +2292,8 @@ try {
 	const argsWithoutConfig = args
 		.slice(2)
 		.filter(
-			(arg, index, flags) => arg !== '--config' && !arg.startsWith('--config=') && flags[index - 1] !== '--config',
+			(arg, index, flags) =>
+				arg !== '--json' && arg !== '--config' && !arg.startsWith('--config=') && flags[index - 1] !== '--config',
 		);
 	let checkpoint: string | undefined;
 	if (!(argsWithoutConfig.length === 1 && argsWithoutConfig[0] === '--version')) {
@@ -2366,7 +2319,20 @@ try {
 	else {
 		const command = cli.parse(args, {
 			lazy: true,
-			string: ['data', 'query', 'sort', 'include', 'category', 'type', 'owner', 'cursor'],
+			string: [
+				'data',
+				'query',
+				'sort',
+				'include',
+				'category',
+				'type',
+				'owner',
+				'cursor',
+				'sheet-id',
+				'edition-id',
+				'page-id',
+				'frame-id',
+			],
 			unknown: flag => {
 				throw new CliError(422, `Unknown option: ${flag}`);
 			},

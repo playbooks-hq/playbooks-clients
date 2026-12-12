@@ -1,10 +1,12 @@
-from typing import Any
+from typing import Any, Unpack
 
 from playbooks_sdk.asynchronous.core import Listing
 from playbooks_sdk.content_types import (
+    ArtifactExportOptions,
     ArtifactPrepareInput,
     ArtifactRegisterInput,
     ArtifactUpdateInput,
+    TypedArtifactPrepareInput,
 )
 from playbooks_sdk.resource import ApiResponse, Data, Identifier, identifier
 
@@ -121,22 +123,38 @@ class Artifacts(Listing):
     async def preview(self, id: Identifier, *, version: str | None = None) -> Any:
         return await self._get(f"{self._path}/{identifier(id)}/preview", {"version": version})
 
-    async def export(self, id: Identifier, *, version: str | None = None) -> bytes:
-        return await self._artifact_bytes(id, "export", version)
+    async def export(
+        self,
+        id: Identifier,
+        *,
+        version: str | None = None,
+        **options: Unpack[ArtifactExportOptions],
+    ) -> bytes:
+        return await self._artifact_bytes(id, "export", version, options)
 
-    async def download(self, id: Identifier, *, version: str | None = None) -> bytes:
-        return await self._artifact_bytes(id, "download", version)
+    async def download(
+        self,
+        id: Identifier,
+        *,
+        version: str | None = None,
+        **options: Unpack[ArtifactExportOptions],
+    ) -> bytes:
+        return await self._artifact_bytes(id, "download", version, options)
 
-    async def _artifact_bytes(self, id: Identifier, action: str, version: str | None) -> bytes:
+    async def _artifact_bytes(
+        self, id: Identifier, action: str, version: str | None, options: ArtifactExportOptions
+    ) -> bytes:
         result: bytes = await self._transport.request(
-            f"{self._path}/{identifier(id)}/{action}", params={"version": version}, binary=True
+            f"{self._path}/{identifier(id)}/{action}",
+            params={"version": version, **options},
+            binary=True,
         )
         return result
 
     async def register(self, data: ArtifactRegisterInput) -> Any:
         return await self._action(self._path, "POST", dict(data))
 
-    async def prepare(self, data: ArtifactPrepareInput) -> Any:
+    async def prepare(self, data: ArtifactPrepareInput | TypedArtifactPrepareInput) -> Any:
         return await self._action(f"{self._path}/prepare", "POST", dict(data))
 
     async def update(self, id: Identifier, data: ArtifactUpdateInput) -> Any:

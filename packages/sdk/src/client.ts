@@ -8,14 +8,13 @@ import { Transport } from 'src/transport.js';
 import type { ApiResponse, SharedResourceListOptions, SharedResourcePage } from 'src/types.js';
 import type { ExploreTemplateListOptions, TemplateData } from 'src/types.js';
 import type { ClientOptions, Identifier, ListOptions, WorkspaceData, WorkspaceUpdate } from 'src/types.js';
-import { chats, chatTemplates, updateWorkspace, Workspace } from 'src/workspace.js';
+import { chats, updateWorkspace, Workspace } from 'src/workspace.js';
 
 export interface WorkspaceReference {
 	projects: Projects;
 	chats: ReturnType<typeof chats>;
 	conversations: ReturnType<typeof chatConversations>;
 	runs: Runs;
-	templates: ReturnType<typeof chatTemplates>;
 }
 
 export class PlaybooksSDK {
@@ -60,7 +59,6 @@ export class PlaybooksSDK {
 					chats: chats(transport),
 					conversations: chatConversations(transport, String(id)),
 					runs: new Runs(transport, '/chats/runs'),
-					templates: chatTemplates(transport),
 				};
 			},
 			list: async (options: ListOptions = {}): Promise<ApiResponse<Workspace[]>> => {
@@ -94,7 +92,7 @@ export class PlaybooksSDK {
 				get(this.#publicTransport(), `/explore/templates/${identifier(id)}/versions/${identifier(versionId)}`),
 			list: (options: ExploreTemplateListOptions = {}) => {
 				const { workspace, ...params } = options;
-				if (params.kind && !['all', 'chat', 'project', 'workspace'].includes(params.kind))
+				if (params.kind && !['all', 'artifact', 'site', 'workspace'].includes(params.kind))
 					throw new PlaybooksError(422, 'Select a current Template kind.');
 				if (params.view === 'following') {
 					if (!workspace) throw new PlaybooksError(422, 'Following requires a selected Workspace.');

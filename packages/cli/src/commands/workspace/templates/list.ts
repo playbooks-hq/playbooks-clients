@@ -7,7 +7,7 @@ export const listTemplates = async (options: any) => {
 		...listParams(options, { sort: ['id', 'name', 'createdAt', 'updatedAt'] }),
 		...includeParams(options, ['categories', 'license', 'stats']),
 	};
-	if (options.kind !== undefined) params.kind = templateKindOption(options.kind);
+	if (options.kind !== undefined) params.kind = templateKindOption(options.kind, true);
 	if (options.category !== undefined) params.category = identifier(options.category, '--category');
 	const context = await workspaceContext(options);
 	return sdkList(await context.workspaceResource.templates.list(params));

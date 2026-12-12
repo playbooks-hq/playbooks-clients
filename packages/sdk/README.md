@@ -177,11 +177,11 @@ if (source) {
 
 For registration or preparation, pass a numeric `origin.conversationId` and the numeric `origin.chatId` or `origin.projectId`. `register` requires an exact editing source or source receipt. `prepare` takes a saved editing source revision, entry point, and dependency paths. Use `update(artifactId, { name, description, activityConversationId })` for metadata.
 
-## Template drafts and adoption
+## Marketplace templates
 
-Use `workspace.templates.createFromChat/Project(id)` to create an owned draft, or `draftFromChat/Project(id)` to read one without creating it. Update listing metadata, including an optional `liveUrl`; Playbooks derives package content from the current authorized source at review and publication. Chat packages include current Chat working files and eligible linked Artifact editing assets. Project packages use the latest saved default branch source and direct assigned or local resources. Credentials and private execution history never transfer.
+Use `client.templates` to discover published Artifact, Site, and Workspace templates. Open Playbooks to review and publish a source version or remix a listing in Explore. A Workspace template bundles eligible Artifacts, Site editing copies, and Workspace settings into a new private Workspace.
 
-Call `workspace.templates.source(templateId)` to inspect the package summary, then `workspace.templates.publish(templateId, { bump: "minor" })` to publish (optional `patch`, `minor`, or `major`; default `patch`). The SDK reviews and binds current revisions automatically; a changed source returns a conflict rather than silently retrying. For an adopted Chat, `workspace.chats.templateSetup(chatId)` lists safe package resources; `templateSetupItem(chatId, category, key)` reads the exact immutable File, Design, or Skill before import. `workspace.chats.importTemplateResources(chatId, { category, keys, acknowledgment: true, idempotencyKey })` explicitly imports selected items; retry uncertain imports with the same key. Configure Connector and MCP access separately.
+For a previously adopted Chat, `workspace.chats.templateSetup(chatId)` lists safe package resources; `templateSetupItem(chatId, category, key)` reads the exact immutable File, Design, or Skill before import. `workspace.chats.importTemplateResources(chatId, { category, keys, acknowledgment: true, idempotencyKey })` explicitly imports selected items; retry uncertain imports with the same key. Configure Connector and MCP access separately.
 
 Use `workspace.templates.unpublish`, `archive`, `unarchive`, and `delete` with the Template ID. Each action sends an empty request body. Unpublishing, archiving, and unarchiving return the updated listing. Deletion completes without a listing.
 
@@ -199,7 +199,7 @@ Only operations already supported by CLI are exposed; not every resource has eve
 | Project publication | `publication.get()`, `preflight()`, `publish()`, `releases.list/get/rollback/wait()` |
 | Workspace/Project Operators | `conversations`, `runs`; verified conversations provide messages, with Project messages scoped to a selected branch |
 
-`client.templates.list({ kind: 'project', view: 'discover' })` uses anonymous public discovery. Pass `kind: 'all'` to search across Chat, Project, and Workspace Templates. Listing responses report the actual kind and can include `remixable` to indicate whether the published version can be remixed. `view: 'following'` requires an API key and `workspace: 'WORKSPACE_UUID'`; the SDK sends that value as the Workspace header and keeps it out of the query string.
+`client.templates.list({ kind: 'artifact', view: 'discover' })` uses anonymous public discovery. Pass `kind: 'all'` to search across Artifact, Site, and Workspace Templates. Listing responses report the actual kind and can include `remixable` to indicate whether the published version can be remixed. `view: 'following'` requires an API key and `workspace: 'WORKSPACE_UUID'`; the SDK sends that value as the Workspace header and keeps it out of the query string.
 
 Examples of named actions:
 

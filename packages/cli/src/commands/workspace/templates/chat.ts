@@ -4,19 +4,6 @@ import { identifier, input } from 'src/utils/cli-input';
 import { assertOperationSucceeded } from 'src/utils/cli-operation';
 import { sdkEnvelope } from 'src/utils/sdk-output';
 
-export const createChatTemplate = async (options: any) => {
-	const context = await workspaceReferenceContext(options);
-	const target = JSON.stringify({ workspace: context.workspaceUuid, chat: options.chat });
-	const response = sdkEnvelope(await context.workspaceReference.templates.createFromChat(identifier(options.chat)));
-	assertOperationSucceeded(response, target);
-	return response;
-};
-
-export const getChatTemplateDraft = async (options: any) => {
-	const context = await workspaceReferenceContext(options);
-	return sdkEnvelope(await context.workspaceReference.templates.draftFromChat(identifier(options.chat)));
-};
-
 export const getChatTemplateSetup = async (options: any) => {
 	const context = await workspaceReferenceContext(options);
 	return sdkEnvelope(await context.workspaceReference.chats.templateSetup(identifier(options.chat)));

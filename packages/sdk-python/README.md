@@ -38,11 +38,11 @@ Use context managers to close connections. Explicit `client.close()` and `await 
 
 Chat scheduled messages use `workspace.chat_schedules.list/get/preview/create/update`. Both sync and async clients use the Server fields: creation requires an `idempotencyKey` and may include `originConversationId` for provenance; mutation requires `action` and `expectedRevision`. Each occurrence starts a fresh Chat conversation. Run-now also requires a stable `idempotencyKey`; reuse it after an uncertain response. Save the complete instruction, references, and media attachments rather than relying on conversation history.
 
-## Template drafts and adoption
+## Marketplace templates
 
-Both clients expose `workspace.templates.create_from_chat/project(id)` and matching `draft_from_chat/project(id)` readers. Update listing metadata, including an optional `liveUrl`; Playbooks derives package content from current authorized source material. Chat includes working files and eligible linked Artifact editing assets, and Project uses the latest saved default branch with direct assigned or local resources. Credentials and private execution history never transfer.
+Use `client.templates` to discover published Artifact, Site, and Workspace templates. Open Playbooks to review and publish a source version or remix a listing in Explore. A Workspace template bundles eligible Artifacts, Site editing copies, and Workspace settings into a new private Workspace.
 
-Call `workspace.templates.source(template_id)` to inspect the package summary, then `publish(template_id, bump="minor")` to publish (optional `patch`, `minor`, or `major`; default `patch`). Sync and async SDKs obtain and bind current revisions automatically; a changed source returns a conflict. Adopted Chats expose `workspace.chats.template_setup(chat_id)` and `template_setup_item(chat_id, category, key)` to review the exact immutable File, Design, or Skill before `import_template_resources(chat_id, data)`. Import data requires `category`, package `keys`, `acknowledgment: true`, and a stable `idempotencyKey`; reuse the key after an uncertain response. Connector and MCP setup remains separate.
+Previously adopted Chats expose `workspace.chats.template_setup(chat_id)` and `template_setup_item(chat_id, category, key)` to review the exact immutable File, Design, or Skill before `import_template_resources(chat_id, data)`. Import data requires `category`, package `keys`, `acknowledgment: true`, and a stable `idempotencyKey`; reuse the key after an uncertain response. Connector and MCP setup remains separate.
 
 Use `client.templates.versions(template_id)` and `client.templates.version(template_id, version_id)` to read published versions anonymously. Workspace listing managers can call `workspace.templates.unpublish(template_id)`, `archive(template_id)`, `unarchive(template_id)`, and `delete(template_id)`.
 
@@ -90,7 +90,7 @@ Both clients have matching resource methods. Async I/O methods must be awaited; 
 
 For an application Project, pass `resources` with numeric `cpu`, `memoryGiB`, and `storageGiB` fields plus the current `expectedVersionId` to `project.sandbox.configure(data, idempotency_key=key)`. The Server validates each field and reports its limits when a value is unsupported. Save resources separately from services and network; reuse the same key after an uncertain resize response. The platform applies the resources and manages Sandbox lifecycle automatically. Credentials use their private flow. Await both methods in the async client.
 
-`client.templates.list(kind="all", view="discover")` uses anonymous public discovery across Chat, Project, and Workspace templates. The default kind is `"project"`. `view="following"` requires an API key and `workspace="WORKSPACE_UUID"`; the SDK sends that value as the Workspace header and keeps it out of the query string. The async client uses the same inputs.
+`client.templates.list(kind="all", view="discover")` uses anonymous public discovery across Artifact, Site, and Workspace templates. The default kind is `"all"`. `view="following"` requires an API key and `workspace="WORKSPACE_UUID"`; the SDK sends that value as the Workspace header and keeps it out of the query string. The async client uses the same inputs.
 
 Methods and keyword arguments use Python names: `governance`, `page_size`, `expected_revision`, `timeout_ms`, and `on_activity`. `source.import_()` uses a trailing underscore because `import` is a Python keyword. Payload dictionaries, response attributes, snapshots, and page metadata retain Server field names such as `expectedRevision`, `projectId`, and `hasMore`. Arbitrary nested data is never renamed.
 

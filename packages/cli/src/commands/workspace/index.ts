@@ -28,21 +28,15 @@ export { clearWorkspace } from 'src/commands/workspace/clear';
 export { useWorkspace } from 'src/commands/workspace/use';
 export { openWorkspace } from 'src/commands/workspace/open';
 export { updateTemplate } from 'src/commands/workspace/templates/update';
-export { publishTemplate } from 'src/commands/workspace/templates/publish';
 export { listTemplates } from 'src/commands/workspace/templates/list';
 export { getTemplate } from 'src/commands/workspace/templates/get';
 export { listTemplateVersions } from 'src/commands/workspace/templates/versions';
 export { openTemplate } from 'src/commands/workspace/templates/open';
-export { reviewTemplateSource } from 'src/commands/workspace/templates/source';
-export { remixTemplate } from 'src/commands/workspace/templates/remix';
 export {
-	createChatTemplate,
-	getChatTemplateDraft,
 	getChatTemplateSetup,
 	getChatTemplateSetupItem,
 	importChatTemplateResources,
 } from 'src/commands/workspace/templates/chat';
-export { createProjectTemplate, getProjectTemplateDraft } from 'src/commands/workspace/templates/drafts';
 export {
 	getMemberGovernance,
 	deactivateMember,

@@ -78,17 +78,45 @@ export const contentTools: ToolDefinition[] = owners.flatMap(({ owner, prefix, t
 			sourceReceipt,
 		}),
 	]);
-	const customerPrepare = z.strictObject({
-		...registrationFields,
-		artifactId: text.optional(),
-		editingSource,
-		paths,
-		routingMode,
-	});
+	const customerPrepare = z.union([
+		z.strictObject({ ...registrationFields, artifactId: text.optional(), editingSource, paths, routingMode }),
+		z.strictObject({
+			name: text,
+			requestId: text,
+			origin: z.strictObject({
+				[owner === 'chat' ? 'chatId' : 'projectId']: text.optional(),
+				conversationId: text,
+			}),
+			typedSource: z.strictObject({
+				artifactKind: z.enum([
+					'briefing',
+					'docs',
+					'sheets',
+					'slides',
+					'design',
+					'whiteboard',
+					'calendar',
+					'reminders',
+					'data',
+				]),
+				schemaVersion: z.literal(1),
+				source: z.record(z.string(), z.json()),
+			}),
+		}),
+	]);
+	const exportOptions = {
+		...artifact,
+		version,
+		format: { flag: 'format', description: 'Export format supported by the selected Artifact.' },
+		sheetId: { flag: 'sheet-id', description: 'Exact sheet ID for a spreadsheet export.' },
+		editionId: { flag: 'edition-id', description: 'Exact edition ID for a Briefing export.' },
+		pageId: { flag: 'page-id', description: 'Exact page ID for a Design export.' },
+		frameId: { flag: 'frame-id', description: 'Exact frame ID for a Design export.' },
+	};
 	const artifactOperations = [
 		{ operation: 'get', description: 'Inspect a retained Artifact version.', options: { ...artifact, version } },
 		{ operation: 'versions', description: 'List retained versions of this Artifact.', options: { ...artifact, page } },
-		{ operation: 'export', description: 'Return saved Artifact bytes as Base64.', options: { ...artifact, version } },
+		{ operation: 'export', description: 'Return saved Artifact bytes as Base64.', options: exportOptions },
 		{
 			operation: 'prepare',
 			description: 'Prepare an Artifact from explicitly selected saved content and a stable request ID.',
@@ -118,7 +146,7 @@ export const contentTools: ToolDefinition[] = owners.flatMap(({ owner, prefix, t
 		{
 			operation: 'download',
 			description: 'Return saved Artifact bytes as Base64.',
-			options: { ...artifact, version },
+			options: exportOptions,
 		},
 		{
 			operation: 'register',
@@ -159,7 +187,12 @@ export const contentTools: ToolDefinition[] = owners.flatMap(({ owner, prefix, t
 			toolset,
 			readOnly: true,
 			destructive: false,
-			options: { ...scope, page, query },
+			options: {
+				...scope,
+				page,
+				query,
+				artifactKind: { flag: 'artifact-kind', description: 'Retained Artifact kind.' },
+			},
 		},
 		...artifactOperations.map(
 			({ operation, description, options, dataSchema }): ToolDefinition => ({

@@ -11,13 +11,7 @@ import type { SiteData } from 'src/sites.js';
 import { Sites } from 'src/sites.js';
 import { Sources } from 'src/sources.js';
 import type { Transport } from 'src/transport.js';
-import type {
-	BudgetUpdate,
-	TemplateListOptions,
-	TemplatePublish,
-	TemplateRemixResult,
-	TemplateSourceReview,
-} from 'src/types.js';
+import type { BudgetUpdate, TemplateListOptions } from 'src/types.js';
 import type {
 	MemberData,
 	MemberGovernance,
@@ -109,34 +103,13 @@ export class Workspace extends Resource<WorkspaceData> {
 	get templates() {
 		const collection = new Collection<TemplateData, TemplateUpdate>(this.#transport, '/templates', 'PATCH');
 		return {
-			...chatTemplates(this.#transport),
-			createFromProject: (projectId: Identifier) =>
-				action<TemplateData>(this.#transport, `/projects/${identifier(projectId)}/template`, 'POST', {}),
-			draftFromProject: async (projectId: Identifier): Promise<TemplateData | null> =>
-				(await get<TemplateData>(this.#transport, `/projects/${identifier(projectId)}/template`)) || null,
-			/** Requires the Workspace owner's authenticated human session. */
-			createFromWorkspace: () => action<TemplateData>(this.#transport, '/workspace/template', 'POST', {}),
-			/** Requires the Workspace owner's authenticated human session. */
-			draftFromWorkspace: async (): Promise<TemplateData | null> =>
-				(await get<TemplateData>(this.#transport, '/workspace/template')) || null,
 			list: (options?: TemplateListOptions) => {
-				if (options?.kind && !['chat', 'project', 'workspace'].includes(options.kind))
+				if (options?.kind && !['artifact', 'site', 'workspace', 'chat', 'project'].includes(options.kind))
 					throw new PlaybooksError(422, 'Select a current Template kind.');
 				return collection.list(options);
 			},
 			get: (id: Identifier, options: { include?: string } = {}) => collection.get(id, options),
 			update: (id: Identifier, input: TemplateUpdate) => collection.update(id, input),
-			publish: async (id: Identifier, input: TemplatePublish = {}) => {
-				const path = `/templates/${identifier(id)}`;
-				const review = await get<TemplateSourceReview>(this.#transport, `${path}/source`);
-				return action(this.#transport, `${path}/publish`, 'POST', {
-					acknowledgment: true,
-					expectedRevision: review.expectedRevision,
-					sourceRevision: review.sourceRevision,
-					bump: 'patch',
-					...input,
-				});
-			},
 			unpublish: (id: Identifier) =>
 				action<TemplateData>(this.#transport, `/templates/${identifier(id)}/unpublish`, 'POST'),
 			archive: (id: Identifier) =>
@@ -146,9 +119,6 @@ export class Workspace extends Resource<WorkspaceData> {
 			delete: async (id: Identifier): Promise<void> => {
 				await action(this.#transport, `/templates/${identifier(id)}`, 'DELETE');
 			},
-			source: (id: Identifier) => get<TemplateSourceReview>(this.#transport, `/templates/${identifier(id)}/source`),
-			remix: (id: Identifier, input: { versionId: string; idempotencyKey: string; name?: string }) =>
-				action<TemplateRemixResult>(this.#transport, `/explore/templates/${identifier(id)}/remix`, 'POST', input),
 			versions: (id: Identifier, options?: ListOptions) =>
 				listing(this.#transport, `/templates/${identifier(id)}/versions`, options),
 		};
@@ -284,12 +254,6 @@ export const updateWorkspace = async (transport: Transport, id: Identifier, inpu
 	if (data.uuid !== String(id)) throw new PlaybooksError(502, 'The updated Workspace identity did not match.');
 	return data;
 };
-
-export const chatTemplates = (transport: Transport) => ({
-	createFromChat: (id: Identifier) => action<TemplateData>(transport, `/chats/${identifier(id)}/template`, 'POST', {}),
-	draftFromChat: async (id: Identifier): Promise<TemplateData | null> =>
-		(await get<TemplateData>(transport, `/chats/${identifier(id)}/template`)) ?? null,
-});
 
 export const chats = (transport: Transport) => {
 	const path = '/chats';

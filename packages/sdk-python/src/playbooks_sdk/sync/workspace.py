@@ -1,4 +1,4 @@
-from typing import Any, Literal, Self
+from typing import Any, Self
 from urllib.parse import quote
 
 from playbooks_sdk.error import PlaybooksError
@@ -121,51 +121,9 @@ class Templates(EditableCollection):
     update_method = "PATCH"
 
     def list(self, **options: Any) -> ApiResponse:
-        if options.get("kind") not in (None, "chat", "project", "workspace"):
+        if options.get("kind") not in (None, "artifact", "site", "workspace", "chat", "project"):
             raise PlaybooksError(422, "Select a current Template kind.")
         return super().list(**options)
-
-    def create_from_chat(self, chat_id: Identifier) -> Any:
-        return self._action(f"/chats/{identifier(chat_id)}/template", "POST", {})
-
-    def draft_from_chat(self, chat_id: Identifier) -> Any:
-        return self._get(f"/chats/{identifier(chat_id)}/template")
-
-    def create_from_project(self, project_id: Identifier) -> Any:
-        return self._action(f"/projects/{identifier(project_id)}/template", "POST", {})
-
-    def draft_from_project(self, project_id: Identifier) -> Any:
-        return self._get(f"/projects/{identifier(project_id)}/template")
-
-    def create_from_workspace(self) -> Any:
-        """Requires the Workspace owner's authenticated human session."""
-        return self._action("/workspace/template", "POST", {})
-
-    def draft_from_workspace(self) -> Any:
-        """Requires the Workspace owner's authenticated human session."""
-        return self._get("/workspace/template")
-
-    def source(self, id: Identifier) -> Any:
-        return self._get(f"{self._path}/{identifier(id)}/source")
-
-    def publish(
-        self,
-        id: Identifier,
-        *,
-        notes: str | None = None,
-        bump: Literal["patch", "minor", "major"] = "patch",
-    ) -> Any:
-        path = f"{self._path}/{identifier(id)}"
-        review = self._get(f"{path}/source")
-        data: Data = {
-            "acknowledgment": True,
-            "expectedRevision": review.expectedRevision,
-            "sourceRevision": review.sourceRevision,
-            "bump": bump,
-        }
-        if notes is not None:
-            data["notes"] = notes
-        return self._action(f"{path}/publish", "POST", data)
 
     def unpublish(self, id: Identifier) -> Any:
         return self._action(f"{self._path}/{identifier(id)}/unpublish", "POST", {})
@@ -178,9 +136,6 @@ class Templates(EditableCollection):
 
     def delete(self, id: Identifier) -> Any:
         return self._action(f"{self._path}/{identifier(id)}", "DELETE", {})
-
-    def remix(self, id: Identifier, data: Data) -> Any:
-        return self._action(f"/explore/templates/{identifier(id)}/remix", "POST", data)
 
     def versions(self, id: Identifier, **options: Any) -> ApiResponse:
         return self._list(f"{self._path}/{identifier(id)}/versions", options)

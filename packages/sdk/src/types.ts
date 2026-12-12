@@ -274,7 +274,8 @@ export interface ActionReceipt extends RecordData {
 	status?: string;
 }
 
-export type TemplateKind = 'chat' | 'project' | 'workspace';
+export type TemplateKind = 'artifact' | 'site' | 'workspace';
+export type OwnedTemplateKind = TemplateKind | 'chat' | 'project';
 
 export interface TemplateSetupRequirement {
 	targetKey?: string;
@@ -305,15 +306,15 @@ export interface TemplatePackageItem {
 /** Safe inventory only; package bytes and account credentials are never returned here. */
 export interface TemplatePackageSummary {
 	format?: number;
-	kind?: TemplateKind;
+	kind?: OwnedTemplateKind;
 	files?: number | Array<{ targetKey: string; path: string; checksum: string }>;
 	materials?: Array<{ key: string; kind: string; name: string }>;
 	dependencies?: Array<{ targetKey: string; dependencyKey: string }>;
 	targets?: Array<{
 		key: string;
-		kind: Exclude<TemplateKind, 'workspace'>;
+		kind: 'artifact' | 'site' | 'chat' | 'project';
 		name: string;
-		sourceFiles: number;
+		sourceFiles?: number;
 		checksum?: string;
 	}>;
 	fileInventory?: TemplatePackageItem[];
@@ -330,6 +331,8 @@ export interface TemplatePackageSummary {
 	agents?: number;
 	chats?: number;
 	projects?: number;
+	artifacts?: number;
+	sites?: number;
 	workers?: number;
 	schedules?: number;
 	conversations?: number;
@@ -356,7 +359,7 @@ export interface TemplateVersionData extends RecordData {
 }
 
 export interface TemplateData extends RecordData {
-	kind?: TemplateKind;
+	kind?: OwnedTemplateKind;
 	remixable?: boolean;
 	description?: string | null;
 	tagline?: string | null;
@@ -472,7 +475,7 @@ export interface ReleaseData extends RecordData {
 }
 export interface TemplateListOptions extends ListOptions {
 	category?: string;
-	kind?: TemplateKind;
+	kind?: OwnedTemplateKind;
 }
 export interface ExploreTemplateListOptions {
 	page?: number;
@@ -485,28 +488,6 @@ export interface ExploreTemplateListOptions {
 	category?: string;
 	/** Required for Following; sent as the Workspace header, never a query parameter. */
 	workspace?: string;
-}
-export interface TemplatePublish {
-	notes?: string;
-	bump?: 'patch' | 'minor' | 'major';
-}
-export interface TemplateSourceReview {
-	sourceRevision: string;
-	expectedRevision: string;
-	bundleSummary: TemplatePackageSummary;
-}
-export interface TemplateRemixResult extends RecordData {
-	id: number;
-	uuid: string;
-	name: string;
-	kind: TemplateKind;
-	webPath: string;
-	templateVersionId: number;
-	setup: TemplatePackageSummary;
-	attribution: {
-		sourceVersionId: number;
-		packageChecksum: string;
-	};
 }
 export interface ChatTemplateSetup {
 	templateVersionId: number;

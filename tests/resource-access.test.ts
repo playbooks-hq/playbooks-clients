@@ -3,6 +3,65 @@ import test from "node:test";
 
 import { PlaybooksSDK } from "../packages/sdk/dist/index.js";
 
+test("Artifact clients preserve editor kind, public origin, and export selection", async (t) => {
+  const requests: {
+    path: string;
+    query: Record<string, string>;
+    body: unknown;
+  }[] = [];
+  t.mock.method(globalThis, "fetch", async (url: URL, options: RequestInit) => {
+    assert.equal(
+      new Headers(options.headers).get("workspace"),
+      "workspace-one",
+    );
+    requests.push({
+      path: url.pathname,
+      query: Object.fromEntries(url.searchParams),
+      body: options.body ? JSON.parse(String(options.body)) : null,
+    });
+    if (url.pathname.endsWith("/export"))
+      return new Response("Supply,Quantity\r\nPaper,7\r\n");
+    return Response.json({ data: options.method === "POST" ? {} : [] });
+  });
+  const chat = new PlaybooksSDK({
+    baseUrl: "http://localhost:9140",
+    apiKey: "test-key",
+  }).workspaces
+    .reference("workspace-one")
+    .chats.artifacts("chat-one");
+  const input = {
+    name: "Opening supplies",
+    requestId: "artifact-request",
+    origin: { chatId: "chat-one", conversationId: "conversation-one" },
+    typedSource: {
+      artifactKind: "data",
+      schemaVersion: 1,
+      source: { datasets: [], visualizations: [] },
+    },
+  } as const;
+  await chat.list({ artifactKind: "data" });
+  await chat.prepare(input);
+  assert.equal(
+    (
+      await chat.export("artifact-one", "checkpoint-one", { format: "csv" })
+    ).toString(),
+    "Supply,Quantity\r\nPaper,7\r\n",
+  );
+  assert.deepEqual(requests, [
+    {
+      path: "/chats/chat-one/artifacts",
+      query: { artifactKind: "data" },
+      body: null,
+    },
+    { path: "/chats/chat-one/artifacts/prepare", query: {}, body: input },
+    {
+      path: "/chats/chat-one/artifacts/artifact-one/export",
+      query: { format: "csv", version: "checkpoint-one" },
+      body: null,
+    },
+  ]);
+});
+
 test("resource sharing scopes requests without Workspace metadata lookup", async (t) => {
   const requests: {
     url: string;

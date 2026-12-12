@@ -1,9 +1,11 @@
-from typing import Any
+from typing import Any, Unpack
 
 from playbooks_sdk.content_types import (
+    ArtifactExportOptions,
     ArtifactPrepareInput,
     ArtifactRegisterInput,
     ArtifactUpdateInput,
+    TypedArtifactPrepareInput,
 )
 from playbooks_sdk.resource import ApiResponse, Data, Identifier, identifier
 from playbooks_sdk.sync.core import Listing
@@ -119,22 +121,38 @@ class Artifacts(Listing):
     def preview(self, id: Identifier, *, version: str | None = None) -> Any:
         return self._get(f"{self._path}/{identifier(id)}/preview", {"version": version})
 
-    def export(self, id: Identifier, *, version: str | None = None) -> bytes:
-        return self._artifact_bytes(id, "export", version)
+    def export(
+        self,
+        id: Identifier,
+        *,
+        version: str | None = None,
+        **options: Unpack[ArtifactExportOptions],
+    ) -> bytes:
+        return self._artifact_bytes(id, "export", version, options)
 
-    def download(self, id: Identifier, *, version: str | None = None) -> bytes:
-        return self._artifact_bytes(id, "download", version)
+    def download(
+        self,
+        id: Identifier,
+        *,
+        version: str | None = None,
+        **options: Unpack[ArtifactExportOptions],
+    ) -> bytes:
+        return self._artifact_bytes(id, "download", version, options)
 
-    def _artifact_bytes(self, id: Identifier, action: str, version: str | None) -> bytes:
+    def _artifact_bytes(
+        self, id: Identifier, action: str, version: str | None, options: ArtifactExportOptions
+    ) -> bytes:
         result: bytes = self._transport.request(
-            f"{self._path}/{identifier(id)}/{action}", params={"version": version}, binary=True
+            f"{self._path}/{identifier(id)}/{action}",
+            params={"version": version, **options},
+            binary=True,
         )
         return result
 
     def register(self, data: ArtifactRegisterInput) -> Any:
         return self._action(self._path, "POST", dict(data))
 
-    def prepare(self, data: ArtifactPrepareInput) -> Any:
+    def prepare(self, data: ArtifactPrepareInput | TypedArtifactPrepareInput) -> Any:
         return self._action(f"{self._path}/prepare", "POST", dict(data))
 
     def update(self, id: Identifier, data: ArtifactUpdateInput) -> Any:

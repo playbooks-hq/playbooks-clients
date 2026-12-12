@@ -78,7 +78,7 @@ class ExploreTemplates(Endpoint):
     async def list(
         self,
         *,
-        kind: Literal["project", "chat", "workspace", "all"] = "project",
+        kind: Literal["artifact", "site", "workspace", "all"] = "all",
         view: Literal["discover", "popular", "recent", "following"] = "discover",
         category: str | None = None,
         search: str | None = None,
@@ -88,7 +88,7 @@ class ExploreTemplates(Endpoint):
         include: str | None = None,
         workspace: str | None = None,
     ) -> ApiResponse:
-        if kind not in ("all", "project", "chat", "workspace"):
+        if kind not in ("all", "artifact", "site", "workspace"):
             raise PlaybooksError(422, "Select a current Template kind.")
         if view == "following":
             if not workspace:

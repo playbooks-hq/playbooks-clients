@@ -19,50 +19,6 @@ export const templatesTools: ToolDefinition[] = [
 		}),
 	),
 	{
-		command: 'workspace chat template create',
-		description: 'Create or return the private draft Template for an authorized Chat. This does not publish a version.',
-		toolset: 'templates',
-		readOnly: false,
-		destructive: false,
-		options: {
-			chat: { flag: 'chat', description: 'Source Chat UUID.', required: true },
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace identifier.', required: true },
-		},
-	},
-	{
-		command: 'workspace chat template draft',
-		description: 'Read the owned draft Template for an authorized Chat, if one exists.',
-		toolset: 'templates',
-		readOnly: true,
-		destructive: false,
-		options: {
-			chat: { flag: 'chat', description: 'Source Chat UUID.', required: true },
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace identifier.', required: true },
-		},
-	},
-	{
-		command: 'workspace project template create',
-		description: 'Create or return the private draft Template for an authorized Project.',
-		toolset: 'templates',
-		readOnly: false,
-		destructive: false,
-		options: {
-			project: { flag: 'project', description: 'Source Project UUID.', required: true },
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace identifier.', required: true },
-		},
-	},
-	{
-		command: 'workspace project template draft',
-		description: 'Read the owned draft Template for an authorized Project, if one exists.',
-		toolset: 'templates',
-		readOnly: true,
-		destructive: false,
-		options: {
-			project: { flag: 'project', description: 'Source Project UUID.', required: true },
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace identifier.', required: true },
-		},
-	},
-	{
 		command: 'workspace chat template setup',
 		description: 'Inspect safe importable resources and connection setup for an authorized adopted Chat.',
 		toolset: 'templates',
@@ -103,36 +59,8 @@ export const templatesTools: ToolDefinition[] = [
 		dataOptional: false,
 	},
 	{
-		command: 'workspace template source',
-		description:
-			'Review the current authorized source and safe package inventory before publishing. The client handles revision tokens during publication.',
-		toolset: 'templates',
-		readOnly: true,
-		destructive: false,
-		options: {
-			template: { flag: 'template', description: 'Owned Template identifier.', required: true },
-			workspace: { flag: 'workspace', description: 'Explicit authorized Workspace identifier.', required: true },
-		},
-	},
-	{
-		command: 'workspace template remix',
-		description:
-			'Create an independent Chat or Project from one exact published Template version in the selected Workspace. Supply versionId and a stable idempotencyKey. Remix Workspace templates through Explore in the app.',
-		toolset: 'templates',
-		readOnly: false,
-		destructive: true,
-		options: {
-			template: { flag: 'template', description: 'Template identifier.', required: true },
-			workspace: { flag: 'workspace', description: 'Explicit destination Workspace identifier.', required: true },
-			confirm: { flag: 'yes', description: 'Confirm creation of the independent resource.', kind: 'boolean' },
-		},
-		dataFields: ['versionId', 'idempotencyKey', 'name'],
-		dataOptional: false,
-	},
-	{
 		command: 'workspace template update',
-		description:
-			'Update owned listing metadata. Playbooks derives package content from current authorized source material at review and publication.',
+		description: 'Update owned listing metadata. Open the source in Playbooks to review and publish a version.',
 		toolset: 'templates',
 		readOnly: false,
 		destructive: true,
@@ -154,38 +82,6 @@ export const templatesTools: ToolDefinition[] = [
 		},
 		dataFields: ['name', 'tagline', 'description', 'cover', 'thumbnail', 'liveUrl', 'categoryIds', 'visibility'],
 		dataOptional: false,
-	},
-	{
-		command: 'workspace template publish',
-		description:
-			'Publish a reviewed Chat or Project package derived from current authorized source content. The client reviews and binds source revisions automatically; a human must explicitly confirm publication. Optional bump chooses patch, minor, or major (default patch). Existing adopters keep their selected version.',
-		toolset: 'templates',
-		readOnly: false,
-		destructive: true,
-		options: {
-			select: {
-				flag: 'select',
-				description: 'Comma-separated output fields, including nested fields. Pagination metadata is preserved.',
-			},
-			confirm: {
-				flag: 'yes',
-				description:
-					'Confirm the reviewed operation and its possible side effects or usage charges. Defaults to false.',
-				kind: 'boolean',
-			},
-			template: {
-				flag: 'template',
-				description: 'Template identifier.',
-				required: true,
-			},
-			workspace: {
-				flag: 'workspace',
-				description: 'Explicit authorized Workspace identifier. Never changes saved CLI context.',
-				required: true,
-			},
-		},
-		dataFields: ['notes', 'bump'],
-		dataOptional: true,
 	},
 	{
 		command: 'workspace templates',
@@ -229,7 +125,10 @@ export const templatesTools: ToolDefinition[] = [
 				flag: 'category',
 				description: 'Category identifier from categories.',
 			},
-			kind: { flag: 'kind', description: 'Template kind: project, chat, or workspace.' },
+			kind: {
+				flag: 'kind',
+				description: 'Template kind: artifact, site, workspace, or a historical chat or project listing.',
+			},
 		},
 	},
 	{

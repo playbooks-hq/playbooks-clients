@@ -46,6 +46,43 @@ class ArtifactPrepareInput(_ArtifactRequest):
     routingMode: NotRequired[Literal["files", "spa"]]
 
 
+class _TypedArtifactOrigin(TypedDict):
+    conversationId: str
+    chatId: NotRequired[str]
+    projectId: NotRequired[str]
+
+
+class _TypedArtifactSource(TypedDict):
+    artifactKind: Literal[
+        "briefing",
+        "docs",
+        "sheets",
+        "slides",
+        "design",
+        "whiteboard",
+        "calendar",
+        "reminders",
+        "data",
+    ]
+    schemaVersion: Literal[1]
+    source: dict[str, object]
+
+
+class TypedArtifactPrepareInput(TypedDict):
+    requestId: str
+    name: str
+    origin: _TypedArtifactOrigin
+    typedSource: _TypedArtifactSource
+
+
+class ArtifactExportOptions(TypedDict, total=False):
+    format: str
+    sheetId: str
+    editionId: str
+    pageId: str
+    frameId: str
+
+
 class ArtifactUpdateInput(TypedDict, total=False):
     name: str
     description: str

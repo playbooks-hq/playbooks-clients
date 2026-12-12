@@ -1,3 +1,4 @@
+import type { CustomerArtifactKind } from '@playbooks/sdk';
 import { CliError } from 'src/services/cli-client';
 import { projectContext, workspaceReferenceContext } from 'src/services/command-context';
 import { identifier, input, integerOption, textOption } from 'src/utils/cli-input';
@@ -79,12 +80,20 @@ export const artifactOperation = (owner: ContentOwner, operation: string) => asy
 		owner === 'chat'
 			? (await chatContent(options)).artifacts
 			: (await projectContext(options)).projectResource.artifacts;
-	if (operation === 'list') return sdkList(await artifacts.list(contentList(options)));
+	if (operation === 'list')
+		return sdkList(
+			await artifacts.list({
+				...contentList(options),
+				artifactKind: optionalText(options['artifact-kind'], 'artifact-kind') as CustomerArtifactKind | undefined,
+			}),
+		);
 	if (operation === 'register' || operation === 'prepare') {
 		const fields = ['requestId', 'name', 'type', 'origin', 'editingSource'];
 		const data = await input(
 			options,
-			operation === 'register' ? [...fields, 'sourceReceipt'] : [...fields, 'artifactId', 'paths', 'routingMode'],
+			operation === 'register'
+				? [...fields, 'sourceReceipt']
+				: [...fields, 'artifactId', 'paths', 'routingMode', 'typedSource'],
 		);
 		return sdkEnvelope(await artifacts[operation](data));
 	}
@@ -96,7 +105,16 @@ export const artifactOperation = (owner: ContentOwner, operation: string) => asy
 		case 'versions':
 			return sdkList(await artifacts.versions(id, page(options)));
 		case 'export':
-			return bytes(await artifacts.export(id, version));
+		case 'download':
+			return bytes(
+				await artifacts[operation](id, version, {
+					format: optionalText(options.format, 'format'),
+					sheetId: optionalText(options['sheet-id'], 'sheet-id'),
+					editionId: optionalText(options['edition-id'], 'edition-id'),
+					pageId: optionalText(options['page-id'], 'page-id'),
+					frameId: optionalText(options['frame-id'], 'frame-id'),
+				}),
+			);
 		case 'update':
 			return sdkEnvelope(
 				await artifacts.update(id, await input(options, ['name', 'description', 'activityConversationId'])),
@@ -104,8 +122,6 @@ export const artifactOperation = (owner: ContentOwner, operation: string) => asy
 		case 'open':
 		case 'preview':
 			return sdkEnvelope(await artifacts[operation](id, version));
-		case 'download':
-			return bytes(await artifacts.download(id, version));
 	}
 	throw new CliError(422, 'Unknown Artifact operation for this owner.');
 };

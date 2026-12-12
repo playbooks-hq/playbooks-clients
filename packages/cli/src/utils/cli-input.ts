@@ -49,9 +49,11 @@ export const textOption = (value: any, flag: string) => {
 	return value;
 };
 
-export const templateKindOption = (value: any) => {
-	const kind = (['project', 'chat', 'workspace'] as const).find(kind => kind === value);
-	if (!kind) throw new CliError(422, 'Allowed --kind values: project, chat, workspace.');
+export const templateKindOption = (value: any, owned = false) => {
+	const kinds = ['artifact', 'site', 'workspace', 'chat', 'project'] as const;
+	const available = owned ? kinds : kinds.slice(0, 3);
+	const kind = available.find(kind => kind === value);
+	if (!kind) throw new CliError(422, `Allowed --kind values: ${available.join(', ')}.`);
 	return kind;
 };
 
