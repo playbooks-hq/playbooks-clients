@@ -1,4 +1,5 @@
 import { name, version } from 'package.json';
+import { Commands } from 'src/commands.js';
 import { PlaybooksError } from 'src/error.js';
 import { chatConversations, Runs } from 'src/operators.js';
 import { Projects } from 'src/project.js';
@@ -12,6 +13,7 @@ import { chats, updateWorkspace, Workspace } from 'src/workspace.js';
 
 export interface WorkspaceReference {
 	projects: Projects;
+	commands: Commands;
 	chats: ReturnType<typeof chats>;
 	conversations: ReturnType<typeof chatConversations>;
 	runs: Runs;
@@ -56,6 +58,7 @@ export class PlaybooksSDK {
 				const transport = this.#transport(String(id));
 				return {
 					projects: new Projects(transport),
+					commands: new Commands(transport),
 					chats: chats(transport),
 					conversations: chatConversations(transport, String(id)),
 					runs: new Runs(transport, '/chats/runs'),

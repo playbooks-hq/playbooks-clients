@@ -12,6 +12,7 @@ export interface ToolDefinition {
 	command: string;
 	description: string;
 	toolset: Toolset;
+	alsoIn?: Toolset;
 	readOnly: boolean;
 	destructive: boolean;
 	options: Record<string, ToolOption>;

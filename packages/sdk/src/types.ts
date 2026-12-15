@@ -156,6 +156,39 @@ export interface SettingsInput {
 	inferenceProjectConnectorId?: number | null;
 	revision?: string;
 }
+export interface CommandReference {
+	uuid: string;
+	revision: string;
+}
+export interface CommandListOptions {
+	query?: string;
+	archived?: boolean;
+}
+interface CommandConfiguration {
+	modelId: number | null;
+	reasoningEffort: string | null;
+	designId: string | null;
+	skillIds: string[];
+	fileIds: string[];
+	connectorIds: string[];
+	mcpIds: string[];
+}
+export interface CommandCreate extends Partial<CommandConfiguration> {
+	name: string;
+	slug: string;
+	description: string;
+	instructions: string;
+}
+export interface CommandData extends CommandReference, CommandConfiguration {
+	name: string;
+	slug: string;
+	description: string;
+	instructions: string;
+	archived: boolean;
+}
+export type CommandUpdate = Partial<CommandCreate> & { revision: string };
+export type CommandDuplicate = Partial<Pick<CommandCreate, 'name' | 'slug'>> & { revision: string };
+
 export interface MessageInput {
 	attachments?: { mediaId: number }[];
 	text: string;
@@ -166,7 +199,17 @@ export interface MessageInput {
 	maxCredits?: number | null;
 	idempotencyKey?: string;
 }
+export type MessageCreate =
+	| MessageInput
+	| (Omit<MessageInput, 'text' | 'deliveryMode'> & {
+			command: CommandReference;
+			text?: string;
+			deliveryMode?: 'queue';
+			reasoningEffort?: string | null;
+			designSelection?: { designId: number | null };
+	  });
 export interface MessageUpdate {
+	command?: null;
 	text?: string;
 	queuedMode?: 'plan' | 'execute';
 	queuedModelId?: number;
@@ -447,6 +490,7 @@ export interface ConversationData extends RecordData {
 	latestBranchId?: number | null;
 }
 export interface MessageData extends RecordData {
+	metadata?: RecordData & { operatorCommand?: CommandReference & { name: string; slug: string } };
 	text?: string | null;
 	role?: string;
 	intent?: string;

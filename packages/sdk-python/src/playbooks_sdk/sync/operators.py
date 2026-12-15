@@ -5,6 +5,7 @@ from urllib.parse import quote
 
 import httpx
 
+from playbooks_sdk.command_types import CommandMessageCreate
 from playbooks_sdk.error import PlaybooksError
 from playbooks_sdk.resource import (
     ApiResponse,
@@ -96,13 +97,17 @@ class Messages(Endpoint):
             raise PlaybooksError(403, "The message does not belong to this sandbox conversation.")
         return result
 
-    def create(self, data: Data) -> Resource:
+    def create(self, data: Data | CommandMessageCreate) -> Resource:
+        if self._sandbox and "command" in data:
+            raise PlaybooksError(422, "Saved Commands require a Chat conversation.")
         result: Resource = record(
             self._transport.request(self._path, "POST", {**data, **self._params()})["data"]
         )
         return result
 
     def update(self, id: Identifier, data: Data) -> Resource:
+        if self._sandbox and "command" in data:
+            raise PlaybooksError(422, "Saved Commands require a Chat conversation.")
         if self._sandbox:
             self.get(id)
         result: Resource = record(

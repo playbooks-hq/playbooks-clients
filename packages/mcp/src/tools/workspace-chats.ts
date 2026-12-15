@@ -16,30 +16,57 @@ export const workspaceChatsTools: ToolDefinition[] = [
 			},
 		}),
 	),
-	...['get', 'download', 'replace', 'preview', 'save'].map(
+	...['get', 'download', 'replace', 'preview'].map(
 		(operation): ToolDefinition => ({
 			command: `workspace chat file-system ${operation}`,
-			description:
-				'Chat File system, separate from managed Files. Replace requires the exact revision. Save requires a stable requestId and creates an independent Workspace snapshot. Preview HTML requires a credential-free isolated renderer.',
-			toolset: 'workspace',
-			readOnly: ['get', 'download'].includes(operation),
+			description: {
+				get: 'Read a complete Chat working tree. Prefer content list and read for individual files.',
+				download: 'Write the Chat working tree to a new local ZIP. Requires an explicit destination.',
+				replace:
+					'Replace the entire Chat working tree. Omitted files are deleted. Review the full tree and confirm before saving.',
+				preview: 'Preview the exact working revision. Render returned HTML in a credential-free sandbox.',
+			}[operation]!,
+			toolset: operation === 'download' ? 'local' : 'workspace',
+			readOnly: operation === 'get' || operation === 'preview',
 			destructive: operation === 'replace',
 			options: {
 				workspace: { flag: 'workspace', description: 'Workspace UUID.', required: true },
 				chat: { flag: 'chat', description: 'Chat UUID.', required: true },
 				...(operation === 'download'
-					? {
-							output: {
-								flag: 'output',
-								description: 'New local ZIP path; never overwrites existing files.',
-								required: true,
-							},
-						}
+					? { output: { flag: 'output', description: 'New ZIP path. Never overwrites.', required: true } }
+					: {}),
+				...(operation === 'replace'
+					? { confirm: { flag: 'yes', description: 'Confirm replacement including deletions.', kind: 'boolean' } }
 					: {}),
 			},
-			...(['get', 'download'].includes(operation)
-				? {}
-				: { dataFields: ['revision', 'files', 'path', 'entryPoint', 'name', 'requestId'], dataOptional: false }),
+			...(operation === 'replace'
+				? {
+						dataSchema: z.strictObject({
+							revision: z.string().min(1),
+							files: z
+								.array(
+									z.union([
+										z.strictObject({
+											path: z.string().min(1),
+											kind: z.literal('file').optional(),
+											content: z.string().describe('Base64 bytes.'),
+										}),
+										z.strictObject({ path: z.string().min(1), kind: z.literal('directory') }),
+									]),
+								)
+								.max(500),
+						}),
+					}
+				: {}),
+			...(operation === 'preview'
+				? {
+						dataSchema: z.strictObject({
+							revision: z.string().min(1),
+							entryPoint: z.string().min(1).optional(),
+							path: z.string().min(1).optional(),
+						}),
+					}
+				: {}),
 		}),
 	),
 	...['get', 'create', 'revise'].map(
@@ -79,7 +106,8 @@ export const workspaceChatsTools: ToolDefinition[] = [
 	{
 		command: 'workspace chats',
 		description: 'List Workspace Chats, each with one conversation.',
-		toolset: 'workspace',
+		toolset: 'core',
+		alsoIn: 'workspace',
 		readOnly: true,
 		destructive: false,
 		options: {
@@ -93,7 +121,8 @@ export const workspaceChatsTools: ToolDefinition[] = [
 	{
 		command: 'workspace chat',
 		description: 'Read Chat identity, revision, capabilities and its sole conversation.',
-		toolset: 'workspace',
+		toolset: 'core',
+		alsoIn: 'workspace',
 		readOnly: true,
 		destructive: false,
 		options: {
@@ -105,12 +134,12 @@ export const workspaceChatsTools: ToolDefinition[] = [
 		command: 'workspace chat create',
 		description:
 			'Create a Workspace Chat and its sole conversation without provisioning an application environment or running inference. Reuse the same idempotencyKey after an uncertain response.',
-		toolset: 'workspace',
+		toolset: 'core',
+		alsoIn: 'workspace',
 		readOnly: false,
 		destructive: false,
 		options: { workspace: { flag: 'workspace', description: 'Explicit Workspace UUID.', required: true } },
-		dataFields: ['name', 'idempotencyKey'],
-		dataOptional: false,
+		dataSchema: z.strictObject({ name: z.string().min(1).optional(), idempotencyKey: z.string().min(1) }),
 	},
 	{
 		command: 'workspace chat update',

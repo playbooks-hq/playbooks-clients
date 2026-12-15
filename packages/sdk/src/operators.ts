@@ -7,7 +7,15 @@ import type { Transport } from 'src/transport.js';
 import type { ConversationForkInput, ConversationUtilityListOptions, MessageResponseInput } from 'src/types.js';
 import type { ApiResponse, MarkReadInput } from 'src/types.js';
 import type { ConversationData, MessageData, RunData, RunListOptions } from 'src/types.js';
-import type { Identifier, MessageInput, MessageOptions, MessageUpdate, RecordData, StreamOptions } from 'src/types.js';
+import type {
+	Identifier,
+	MessageCreate,
+	MessageInput,
+	MessageOptions,
+	MessageUpdate,
+	RecordData,
+	StreamOptions,
+} from 'src/types.js';
 
 export class Runs {
 	#transport: Transport;
@@ -72,12 +80,16 @@ export class Messages {
 			throw new PlaybooksError(403, 'The message does not belong to this sandbox conversation.');
 		return result;
 	}
-	async create(input: MessageInput) {
+	async create(input: MessageCreate) {
+		if (this.#sandbox && 'command' in input)
+			throw new PlaybooksError(422, 'Saved Commands require a Chat conversation.');
 		return record<MessageData>(
 			(await this.#transport.request(this.#path, 'POST', { ...input, ...this.#params() })).data,
 		);
 	}
 	async update(id: Identifier, input: MessageUpdate) {
+		if (this.#sandbox && 'command' in input)
+			throw new PlaybooksError(422, 'Saved Commands require a Chat conversation.');
 		if (this.#sandbox) await this.get(id);
 		return record<MessageData>(
 			(await this.#transport.request(`${this.#path}/${identifier(id)}`, 'PUT', input, this.#params(), false)).data,

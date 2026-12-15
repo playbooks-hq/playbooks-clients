@@ -1,7 +1,9 @@
 import type { CustomerArtifactKind } from '@playbooks/sdk';
 import { CliError } from 'src/services/cli-client';
 import { projectContext, workspaceReferenceContext } from 'src/services/command-context';
+import { confirm } from 'src/utils/cli-confirm';
 import { identifier, input, integerOption, textOption } from 'src/utils/cli-input';
+import { redact } from 'src/utils/cli-output';
 import { sdkEnvelope, sdkList } from 'src/utils/sdk-output';
 
 type ContentOwner = 'chat' | 'project';
@@ -115,6 +117,24 @@ export const artifactOperation = (owner: ContentOwner, operation: string) => asy
 					frameId: optionalText(options['frame-id'], 'frame-id'),
 				}),
 			);
+		case 'source': {
+			const result = sdkEnvelope(await artifacts.source(id));
+			const source = result.data.typedSource;
+			if (JSON.stringify(redact(source)) !== JSON.stringify(source))
+				throw new CliError(422, 'Source includes masked fields. Use the Studio to preserve their values.');
+			return result;
+		}
+		case 'revise': {
+			const data = await input(options, [
+				'requestId',
+				'expectedVersionId',
+				'expectedSourceRevision',
+				'expectedAudienceRevision',
+				'typedSource',
+			]);
+			await confirm(options, `Save Artifact ${id} for the reviewed audience, including any public viewers?`);
+			return sdkEnvelope(await artifacts.revise(id, data));
+		}
 		case 'update':
 			return sdkEnvelope(
 				await artifacts.update(id, await input(options, ['name', 'description', 'activityConversationId'])),

@@ -3,7 +3,7 @@ import { version } from 'package.json';
 import { AdapterError, type CliRunner } from 'src/cli.js';
 import type { ServerOptions } from 'src/options.js';
 import { commandResultToToolResult, envelopeSchema, errorToolResult, jsonToolResult } from 'src/results.js';
-import { selectTools } from 'src/tools/catalog.js';
+import { catalog, selectTools } from 'src/tools/catalog.js';
 import { inputSchema, toolName } from 'src/tools/definition.js';
 import { z } from 'zod';
 
@@ -43,29 +43,49 @@ export const createServer = (options: ServerOptions, runner: CliRunner) => {
 		'playbooks_help',
 		{
 			description:
-				'List enabled Playbooks tools, or inspect one enabled tool and its input schema. Does not invoke the CLI or access credentials.',
+				'List available tools or inspect a tool by name, including host-normalized names. Explain missing capabilities. Does not invoke the CLI or access credentials.',
 			inputSchema: z.strictObject({ tool: z.string().min(1).optional() }),
 			outputSchema: envelopeSchema,
 			annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 		},
 		async ({ tool: name }) => {
-			const tool = tools.find(item => toolName(item) === name);
-			if (name && !tool) return errorToolResult(new AdapterError(404, 'That tool is not enabled for this connection.'));
+			const tool =
+				catalog.find(item => toolName(item) === name) ??
+				catalog.find(item => toolName(item).replaceAll('-', '_') === name);
+			if (name && !tool)
+				return errorToolResult(
+					new AdapterError(
+						404,
+						'Unknown Playbooks tool. Check the installed MCP version and use the Studio for unsupported workflows.',
+					),
+				);
+			if (tool && !tools.includes(tool))
+				return errorToolResult(
+					new AdapterError(
+						403,
+						options.readOnly && !tool.readOnly
+							? 'This connection is read-only.'
+							: `Enable the ${tool.toolset} toolset alongside your existing toolsets and reconnect.`,
+					),
+				);
 			return jsonToolResult({
 				data: tool
 					? {
 							name: toolName(tool),
 							description: tool.description,
 							toolset: tool.toolset,
+							...(tool.alsoIn ? { alsoIn: tool.alsoIn } : {}),
 							inputSchema: z.toJSONSchema(inputSchema(tool)),
 						}
 					: {
+							version,
 							toolsets: options.toolsets,
 							readOnly: options.readOnly,
 							tools: tools.map(item => ({
 								name: toolName(item),
 								description: item.description,
 								toolset: item.toolset,
+								...(item.alsoIn ? { alsoIn: item.alsoIn } : {}),
 							})),
 						},
 			});

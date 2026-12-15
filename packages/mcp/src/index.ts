@@ -10,7 +10,7 @@ async function main() {
 	const options = parseOptions(process.argv.slice(2));
 	if (options.help) {
 		console.log(
-			'Playbooks MCP\n\n--config <path>\n--toolsets <core,operator,discovery,templates,workspace,project,local|all>\n--read-only\n\nDefault toolsets: core,operator,discovery. Authenticate through playbooks login or PLAYBOOKS_TOKEN.',
+			'Playbooks MCP\n\n--config <path>\n--toolsets <core,operator,discovery,sites,templates,workspace,project,local|all>\n--read-only\n\nDefault toolsets: core,operator,discovery. Authenticate through playbooks login or PLAYBOOKS_TOKEN.',
 		);
 		return;
 	}

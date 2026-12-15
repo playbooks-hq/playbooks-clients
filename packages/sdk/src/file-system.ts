@@ -15,6 +15,38 @@ export interface FileSystemTree {
 	readOnly: boolean;
 	files: FileSystemFile[];
 }
+export interface FileEntry {
+	path: string;
+	kind: 'file' | 'directory';
+	size: number;
+	checksum?: string;
+}
+export interface FileListing {
+	revision: string;
+	readOnly: boolean;
+	files: FileEntry[];
+}
+export interface FileContent extends FileEntry {
+	kind: 'file';
+	revision: string;
+	readOnly: boolean;
+	checksum: string;
+	encoding: 'utf8' | 'base64';
+	content: string;
+	nextOffset: number | null;
+}
+export type FileChange =
+	| { operation: 'write'; path: string; content: string; encoding?: 'utf8' | 'base64' }
+	| { operation: 'move'; path: string; destination: string }
+	| { operation: 'remove'; path: string };
+export interface FileChangeReceipt {
+	chat: string;
+	previousRevision: string;
+	revision: string;
+	dryRun: boolean;
+	changed: boolean;
+	changes: { operation: FileChange['operation']; path: string; destination?: string; checksum?: string }[];
+}
 export interface PlanDocument {
 	uuid: string;
 	title: string;
@@ -41,8 +73,15 @@ export class FileSystem {
 	preview(input: { revision: string; entryPoint?: string }) {
 		return action<{ html: string; revision: string }>(this.transport, `${this.path}/preview`, 'POST', input);
 	}
-	save(input: { revision: string; entryPoint?: string; path?: string; name?: string; requestId: string }) {
-		return action(this.transport, `${this.path}/save`, 'POST', input);
+	list() {
+		return get<FileListing>(this.transport, `${this.path}/entries`);
+	}
+	read(path: string, options: { revision?: string; encoding?: 'utf8' | 'base64'; offset?: number } = {}) {
+		if (!path) throw new PlaybooksError(422, 'Select a working file.');
+		return get<FileContent>(this.transport, `${this.path}/entries`, { ...options, path });
+	}
+	apply(input: { revision: string; changes: FileChange[]; dryRun?: boolean }) {
+		return action<FileChangeReceipt>(this.transport, `${this.path}/changes`, 'POST', input);
 	}
 }
 

@@ -1,7 +1,10 @@
 import os from 'node:os';
 import Path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import { version } from 'package.json';
+import { parse } from 'smol-toml';
+import { CliError } from 'src/services/cli-client';
 import { checkOrCreateFile, readFile, writeFile } from 'src/utils/fs';
 
 const PLAYBOOKS_MCP_SERVER_NAME = 'playbooks';
@@ -39,90 +42,96 @@ export const getVscodeConfigPath = (homeDir = os.homedir()) => {
 	return Path.join(homeDir, '.vscode', 'mcp.json');
 };
 
-export const parseMcpConfig = (contents: string) => {
-	return contents.trim().length > 0 ? JSON.parse(contents) : {};
-};
+const configError = () =>
+	new CliError(422, 'Cannot safely update the existing MCP configuration. Check the Playbooks entry and file syntax.');
+const isTable = (value: unknown): value is Record<string, any> =>
+	!!value && typeof value === 'object' && !Array.isArray(value);
 
-export const mergeJsonMcpConfig = (config = {}, platform: NodeJS.Platform = process.platform) => {
-	const formattedConfig: Record<string, any> =
-		config && typeof config === 'object' && !Array.isArray(config) ? (config as Record<string, any>) : {};
-	const mcpServers =
-		formattedConfig.mcpServers &&
-		typeof formattedConfig.mcpServers === 'object' &&
-		!Array.isArray(formattedConfig.mcpServers)
-			? formattedConfig.mcpServers
-			: {};
-
-	return {
-		...formattedConfig,
-		mcpServers: {
-			...mcpServers,
-			[PLAYBOOKS_MCP_SERVER_NAME]: createPlaybooksMcpServerConfig(platform),
-		},
-	};
-};
-
-export const mergeVscodeConfig = (config = {}, platform: NodeJS.Platform = process.platform) => {
-	const formattedConfig: Record<string, any> =
-		config && typeof config === 'object' && !Array.isArray(config) ? (config as Record<string, any>) : {};
-	const servers =
-		formattedConfig.servers && typeof formattedConfig.servers === 'object' && !Array.isArray(formattedConfig.servers)
-			? formattedConfig.servers
-			: {};
-
-	return {
-		...formattedConfig,
-		servers: {
-			...servers,
-			[PLAYBOOKS_MCP_SERVER_NAME]: createPlaybooksMcpServerConfig(platform),
-		},
-	};
-};
-
-export const createCodexMcpServerConfig = () => {
-	const args = `["-y", "${PLAYBOOKS_MCP_PACKAGE}"]`;
-
-	return `[mcp_servers.${PLAYBOOKS_MCP_SERVER_NAME}]\ncommand = "npx"\nargs = ${args}\n`;
-};
-
-export const upsertTomlTable = (contents: string, tableName: string, tableBlock: string) => {
-	const lines = contents.length > 0 ? contents.split(/\r?\n/) : [];
-	const formattedLines: string[] = [];
-	let skippingTable = false;
-
-	for (const line of lines) {
-		const sectionMatch = line.trim().match(/^\[([^\]]+)\]$/);
-
-		if (sectionMatch) {
-			const sectionName = sectionMatch[1];
-			const isTargetTable = sectionName === tableName || sectionName.startsWith(`${tableName}.`);
-
-			if (isTargetTable) {
-				skippingTable = true;
-				continue;
-			}
-
-			if (skippingTable) {
-				skippingTable = false;
-			}
-		}
-
-		if (!skippingTable) {
-			formattedLines.push(line);
-		}
+const parseMcpConfig = (contents: string) => {
+	try {
+		return contents.trim().length > 0 ? JSON.parse(contents) : {};
+	} catch {
+		throw configError();
 	}
+};
 
-	const formattedContents = formattedLines.join('\n').replace(/\s+$/, '');
+const packageArg = (value: unknown) => typeof value === 'string' && /^@playbooks\/mcp(?:@[^\s]+)?$/.test(value);
 
-	if (formattedContents.length === 0) {
-		return tableBlock;
+// Update only the package argument we manage. Preserve user-selected toolsets,
+// environment, timeouts, read-only mode and editor-specific preferences.
+const managedArgs = (existing: unknown) => {
+	if (
+		!isTable(existing) ||
+		!Array.isArray(existing.args) ||
+		!['cmd', 'npx'].includes(existing.command) ||
+		existing.args.filter(packageArg).length !== 1
+	)
+		throw configError();
+	return existing.args.map(arg => (packageArg(arg) ? PLAYBOOKS_MCP_PACKAGE : arg));
+};
+
+const mergeServer = (config: unknown, key: string, platform: NodeJS.Platform) => {
+	if (!isTable(config) || (config[key] !== undefined && !isTable(config[key]))) throw configError();
+	const servers = config[key] ?? {};
+	const current = servers[PLAYBOOKS_MCP_SERVER_NAME];
+	const next =
+		current === undefined ? createPlaybooksMcpServerConfig(platform) : { ...current, args: managedArgs(current) };
+	return { ...config, [key]: { ...servers, [PLAYBOOKS_MCP_SERVER_NAME]: next } };
+};
+
+const parseCodex = (contents: string) => {
+	try {
+		return parse(contents, { integersAsBigInt: true });
+	} catch {
+		throw configError();
 	}
+};
 
-	return `${formattedContents}\n\n${tableBlock}`;
+const codexServer = (config: ReturnType<typeof parseCodex>) => {
+	const servers: unknown = config.mcp_servers;
+	if (servers === undefined) return undefined;
+	if (!isTable(servers)) throw configError();
+	return servers.playbooks;
 };
 
 export const mergeCodexConfig = (contents: string) => {
-	return upsertTomlTable(contents, `mcp_servers.${PLAYBOOKS_MCP_SERVER_NAME}`, createCodexMcpServerConfig());
+	const config = parseCodex(contents);
+	const current = codexServer(config);
+	if (current === undefined) {
+		const next =
+			contents + '\n[mcp_servers.playbooks]\ncommand = "npx"\nargs = ["-y", "' + PLAYBOOKS_MCP_PACKAGE + '"]\n';
+		parseCodex(next);
+		return next;
+	}
+	const desired = managedArgs(current);
+	if (!isTable(current)) throw configError();
+	if (isDeepStrictEqual(current.args, desired)) return contents;
+	const previous = current.args.find(packageArg);
+	current.args = desired;
+	// Preserve formatting and comments, including multiline arrays. Accept only
+	// an edit that parses back to the original document with just args changed.
+	for (const match of contents.matchAll(/(["'])@playbooks\/mcp(?:@[^\s"']+)?\1/g)) {
+		if (match[0].slice(1, -1) !== previous) continue;
+		const updated =
+			contents.slice(0, match.index) +
+			JSON.stringify(PLAYBOOKS_MCP_PACKAGE) +
+			contents.slice(match.index + match[0].length);
+		if (isDeepStrictEqual(parseCodex(updated), config)) return updated;
+	}
+	throw configError();
+};
+
+export const codexRegistration = async () => {
+	try {
+		const current = codexServer(parseCodex((await readFile(getCodexConfigPath())).toString()));
+		if (current === undefined) return 'missing';
+		if (!isTable(current) || !Array.isArray(current.args)) return 'custom';
+		if (current.enabled === false) return 'disabled';
+		if (current.args.includes(PLAYBOOKS_MCP_PACKAGE)) return 'matched';
+		return current.args.some(packageArg) ? 'version-mismatch' : 'custom';
+	} catch (error) {
+		return error.code === 'ENOENT' ? 'missing' : 'unreadable';
+	}
 };
 
 class McpService {
@@ -134,9 +143,9 @@ class McpService {
 
 		await checkOrCreateFile(pathName, fileName);
 
-		const contents = await readFile(filePath).catch(() => '');
+		const contents = await readFile(filePath);
 		const config = parseMcpConfig(contents.toString());
-		const formattedConfig = mergeJsonMcpConfig(config, platform);
+		const formattedConfig = mergeServer(config, 'mcpServers', platform);
 
 		await writeFile(filePath, `${JSON.stringify(formattedConfig, null, 2)}\n`);
 
@@ -164,10 +173,10 @@ class McpService {
 
 		await checkOrCreateFile(pathName, fileName);
 
-		const contents = (await readFile(filePath).catch(() => '')).toString();
+		const contents = (await readFile(filePath)).toString();
 		const formattedConfig = mergeCodexConfig(contents);
 
-		await writeFile(filePath, formattedConfig);
+		if (formattedConfig !== contents) await writeFile(filePath, formattedConfig);
 
 		return { filePath, config: formattedConfig };
 	}
@@ -180,9 +189,9 @@ class McpService {
 
 		await checkOrCreateFile(pathName, fileName);
 
-		const contents = await readFile(filePath).catch(() => '');
+		const contents = await readFile(filePath);
 		const config = parseMcpConfig(contents.toString());
-		const formattedConfig = mergeVscodeConfig(config, platform);
+		const formattedConfig = mergeServer(config, 'servers', platform);
 
 		await writeFile(filePath, `${JSON.stringify(formattedConfig, null, 2)}\n`);
 

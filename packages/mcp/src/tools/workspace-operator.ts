@@ -4,7 +4,8 @@ export const workspaceOperatorTools: ToolDefinition[] = [
 	{
 		command: 'workspace conversation',
 		description: 'Get an explicitly selected conversation.',
-		toolset: 'workspace',
+		toolset: 'operator',
+		alsoIn: 'workspace',
 		readOnly: true,
 		destructive: false,
 		options: {
@@ -28,7 +29,8 @@ export const workspaceOperatorTools: ToolDefinition[] = [
 	{
 		command: 'workspace messages',
 		description: 'List recent operator messages.',
-		toolset: 'workspace',
+		toolset: 'operator',
+		alsoIn: 'workspace',
 		readOnly: true,
 		destructive: false,
 		options: {
@@ -61,7 +63,8 @@ export const workspaceOperatorTools: ToolDefinition[] = [
 	{
 		command: 'workspace message',
 		description: 'Get an operator message and available run references.',
-		toolset: 'workspace',
+		toolset: 'operator',
+		alsoIn: 'workspace',
 		readOnly: true,
 		destructive: false,
 		options: {
@@ -91,7 +94,8 @@ export const workspaceOperatorTools: ToolDefinition[] = [
 	{
 		command: 'workspace message update',
 		description: 'Edit a pending queued message before execution begins.',
-		toolset: 'workspace',
+		toolset: 'operator',
+		alsoIn: 'workspace',
 		readOnly: false,
 		destructive: true,
 		options: {
@@ -124,7 +128,8 @@ export const workspaceOperatorTools: ToolDefinition[] = [
 		command: 'workspace message create',
 		description:
 			'Submit a message; may start or steer execution and incur usage. Acceptance is not completion; inspect returned messages and explicitly selected runs.',
-		toolset: 'workspace',
+		toolset: 'operator',
+		alsoIn: 'workspace',
 		readOnly: false,
 		destructive: true,
 		options: {
@@ -156,7 +161,8 @@ export const workspaceOperatorTools: ToolDefinition[] = [
 	{
 		command: 'workspace message delete',
 		description: 'Cancel a queued message; retains message history.',
-		toolset: 'workspace',
+		toolset: 'operator',
+		alsoIn: 'workspace',
 		readOnly: false,
 		destructive: true,
 		options: {
@@ -192,7 +198,8 @@ export const workspaceOperatorTools: ToolDefinition[] = [
 	{
 		command: 'workspace runs',
 		description: 'List operator runs and attempts.',
-		toolset: 'workspace',
+		toolset: 'operator',
+		alsoIn: 'workspace',
 		readOnly: true,
 		destructive: false,
 		options: {
@@ -231,7 +238,8 @@ export const workspaceOperatorTools: ToolDefinition[] = [
 	{
 		command: 'workspace run',
 		description: 'Get an operator run with its available input and output.',
-		toolset: 'workspace',
+		toolset: 'operator',
+		alsoIn: 'workspace',
 		readOnly: true,
 		destructive: false,
 		options: {

@@ -18,6 +18,7 @@ import {
 import { artifactOperation, contentOwners, sourceOperation } from 'src/commands/content';
 import { managedAgentConversation } from 'src/commands/managed-agent-conversation';
 import { resourceAccess, sharedResources } from 'src/commands/resource-access';
+import { ask, terminal } from 'src/commands/terminal';
 import { workerOperation } from 'src/commands/worker';
 import { readChatConversation } from 'src/commands/workspace/chats';
 import { templateLifecycle } from 'src/commands/workspace/templates/lifecycle';
@@ -32,6 +33,33 @@ cli.describe('Manage Playbooks from your terminal.');
 cli.option('--config', 'Isolated context file.', path.join(os.homedir(), '.config', 'playbooks', 'config.json'));
 cli.option('--json', 'Print JSON; streams use newline-delimited JSON.', false);
 cli.option('--select', 'Select comma-separated output fields; unavailable for streams.');
+
+for (const mode of ['chat', 'resume', 'ask'] as const) {
+	const command = cli
+		.command(mode === 'ask' ? 'ask <text>' : mode)
+		.describe(
+			mode === 'ask'
+				? 'Submit one cloud message and return the receipt.'
+				: mode === 'resume'
+					? 'Resume an existing Playbooks conversation.'
+					: 'Open the interactive Playbooks terminal.',
+		)
+		.option('--workspace', 'Workspace UUID.')
+		.option('--chat', 'Chat UUID.')
+		.option('--project', 'Project UUID.')
+		.option('--conversation', 'Conversation UUID. Required for ask with a Project.')
+		.option('--branch', 'Project branch ID. Defaults to the current branch.')
+		.option('--mode', 'plan (default) or execute.')
+		.option('--model', 'Model ID.')
+		.option('--max-credits', 'Per-message Project credit limit.');
+	if (mode === 'ask')
+		command
+			.option('--request-id', 'Stable idempotency key for this message.')
+			.option('--delivery', 'queue or steer.')
+			.option('--yes', 'Confirm submission and possible credit use.')
+			.action(run(ask));
+	else command.action(run(options => terminal(options, mode === 'resume')));
+}
 
 // Workspace-owned resource access and external shares.
 cli
@@ -148,6 +176,8 @@ for (const { owner, command: prefix } of contentOwners) {
 		['versions', 'List retained Artifact versions.'],
 		['export', 'Return saved Artifact bytes as Base64.'],
 		['prepare', 'Prepare an Artifact from explicitly selected saved content.'],
+		['source', 'Read editable Docs, Sheets or Custom Artifact source, audience and revisions.'],
+		['revise', 'Save a reviewed edit as a new checkpoint on the same Artifact.'],
 		['update', 'Update supported Artifact metadata.'],
 		['open', 'Request the authorized viewing link.'],
 		['preview', 'Return preview HTML for the selected version.'],
@@ -181,7 +211,8 @@ for (const { owner, command: prefix } of contentOwners) {
 				.option('--edition-id', 'Exact edition ID for a Briefing export.')
 				.option('--page-id', 'Exact page ID for a Design export.')
 				.option('--frame-id', 'Exact frame ID for a Design export.');
-		if (['register', 'prepare', 'update'].includes(operation))
+		if (operation === 'revise') command.option('--yes', 'Confirm saving to the reviewed audience.', false);
+		if (['register', 'prepare', 'update', 'revise'].includes(operation))
 			command.option('--data', 'Reviewed JSON for this Artifact operation, or - for stdin.');
 		command.action(run(artifactOperation(owner, operation)));
 	}
@@ -587,6 +618,8 @@ cli
 	.option('--token-stdin', 'Read and store a key from stdin.', false)
 	.action(run(auth.login));
 
+cli.command('doctor').describe('Check authentication and local Codex registration.').action(run(auth.doctor));
+
 cli.command('status').describe('Show identity and selected context.').action(run(auth.status));
 
 cli.command('logout').describe('Remove stored credentials and context.').action(run(auth.logout));
@@ -736,18 +769,50 @@ cli
 
 cli
 	.command('workspace chat file-system')
-	.describe('Chat File system: get, download, replace, preview, or save.')
+	.describe('Read, download, replace or preview the full Chat tree. Use content for targeted edits.')
 	.action(() => cli.help('workspace chat file-system'));
 
-for (const operation of ['get', 'download', 'replace', 'preview', 'save'])
+cli
+	.command('content')
+	.describe('Chat working files: content list, read, write, apply or preview. Use playbooks content <command> --help.')
+	.action(() => cli.help('content'));
+for (const operation of ['list', 'read', 'write', 'apply', 'preview']) {
+	const command = cli
+		.command(`content ${operation}`)
+		.describe(
+			{
+				list: 'List file paths, sizes, checksums and current working revision.',
+				read: 'Read UTF-8 text or a chunk of binary content.',
+				write: 'Upload one local file to a reviewed Chat path.',
+				apply: 'Atomically write, move or remove selected files. No Site release.',
+				preview: 'Preview a saved revision without publishing.',
+			}[operation],
+		)
+		.option('--workspace', 'Workspace UUID.')
+		.option('--chat', 'Chat UUID.');
+	if (['read', 'write', 'preview'].includes(operation))
+		command
+			.option('--path', 'Relative working file path. Preview defaults to index.html.')
+			.option('--revision', 'Reviewed tree revision. Optional for first read.');
+	if (operation === 'read')
+		command.option('--encoding', 'utf8 or base64.').option('--offset', 'Byte offset for base64 continuation.');
+	if (operation === 'write') command.option('--file', 'Local file to upload (up to 20 MiB).');
+	if (operation === 'apply') command.option('--data', 'JSON {revision,changes:[{operation,path,...}]} or - for stdin.');
+	if (operation === 'write' || operation === 'apply')
+		command.option('--dry-run', 'Validate without saving.', false).option('--yes', 'Confirm reviewed changes.', false);
+	command.action(run(options => workspace.fileSystem(options, operation)));
+}
+
+for (const operation of ['get', 'download', 'replace', 'preview'])
 	cli
 		.command(`workspace chat file-system ${operation}`)
-		.describe('Inspect, edit, preview or snapshot Chat File system. Managed Files are unchanged.')
+		.describe('Inspect, replace or preview Chat working files. Managed Files are unchanged.')
 		.option('--workspace', 'Explicit Workspace UUID.')
 		.option('--chat', 'Chat UUID.')
 		.option('--output', 'Destination ZIP path for download; existing files are never overwritten.')
-		.option('--data', 'JSON revision and operation input or - for stdin; saves require a stable requestId.')
-		.action(run(options => workspace.fileSystem(options, operation)));
+		.option('--data', 'JSON revision and operation input or - for stdin.')
+		.option('--yes', 'Confirm replacement of the complete working tree.', false)
+		.action(run(options => workspace.fileSystem(options, operation === 'preview' ? 'treePreview' : operation)));
 for (const operation of ['get', 'create', 'revise'] as const) {
 	const command = cli
 		.command(`workspace plan ${operation}`)
@@ -2128,7 +2193,12 @@ cli
 	.describe('Print completion for bash or zsh.')
 	.action(shell =>
 		completion.printCompletion(shell, [
+			'chat',
+			'resume',
+			'ask',
 			'login',
+			'doctor',
+			'content',
 			'status',
 			'logout',
 			'workspace',
@@ -2315,12 +2385,14 @@ try {
 		if (args[index] === '--') break;
 		if (args[index] === '--data' && args[index + 1] === '-') args.splice(index, 2, '--data=-');
 	}
+	if (args.length === 2 && process.stdin.isTTY && process.stdout.isTTY) args.push('chat');
 	if (args.length === 2) cli.help();
 	else {
 		const command = cli.parse(args, {
 			lazy: true,
 			string: [
 				'data',
+				'request-id',
 				'query',
 				'sort',
 				'include',
@@ -2328,6 +2400,9 @@ try {
 				'type',
 				'owner',
 				'cursor',
+				'path',
+				'revision',
+				'file',
 				'sheet-id',
 				'edition-id',
 				'page-id',

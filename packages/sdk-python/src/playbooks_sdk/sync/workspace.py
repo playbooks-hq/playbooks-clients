@@ -3,6 +3,7 @@ from urllib.parse import quote
 
 from playbooks_sdk.error import PlaybooksError
 from playbooks_sdk.resource import ApiResponse, Data, Identifier, Resource, identifier
+from playbooks_sdk.sync.commands import Commands
 from playbooks_sdk.sync.content import Artifacts, Sources
 from playbooks_sdk.sync.core import (
     EditableCollection,
@@ -102,8 +103,30 @@ class Chats(Listing):
     def preview_file_system(self, id: Identifier, data: Data) -> Any:
         return self._action(f"{self._path}/{identifier(id)}/file-system/preview", "POST", data)
 
-    def save_file_system(self, id: Identifier, data: Data) -> Any:
-        return self._action(f"{self._path}/{identifier(id)}/file-system/save", "POST", data)
+    def list_files(self, id: Identifier) -> Any:
+        """Read Chat working file metadata and the current revision."""
+        return self._get(f"{self._path}/{identifier(id)}/file-system/entries")
+
+    def read_file(
+        self,
+        id: Identifier,
+        path: str,
+        *,
+        revision: str | None = None,
+        encoding: str = "utf8",
+        offset: int | None = None,
+    ) -> Any:
+        """For binary chunks continue with the same revision and nextOffset."""
+        params: Data = {"path": path, "encoding": encoding}
+        if revision is not None:
+            params["revision"] = revision
+        if offset is not None:
+            params["offset"] = offset
+        return self._get(f"{self._path}/{identifier(id)}/file-system/entries", params)
+
+    def apply_file_changes(self, id: Identifier, data: Data) -> Any:
+        """Apply one revision-checked batch or validate with dryRun."""
+        return self._action(f"{self._path}/{identifier(id)}/file-system/changes", "POST", data)
 
 
 class ChatSchedules(ReadCollection):
@@ -266,6 +289,10 @@ class Workspace(Resource):
         return Runs(self._transport, "/chats/runs")
 
     @property
+    def commands(self) -> Commands:
+        return Commands(self._transport, "/commands")
+
+    @property
     def chats(self) -> Chats:
         return Chats(self._transport, "/chats")
 
@@ -377,6 +404,10 @@ class WorkspaceReference:
     @property
     def projects(self) -> Projects:
         return Projects(self._transport)
+
+    @property
+    def commands(self) -> Commands:
+        return Commands(self._transport, "/commands")
 
     @property
     def chats(self) -> Chats:

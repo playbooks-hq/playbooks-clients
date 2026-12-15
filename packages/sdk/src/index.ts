@@ -33,7 +33,16 @@ export { Inbox } from 'src/inbox.js';
 export { ProjectTests } from 'src/project-tests.js';
 
 export { FileSystem, ConversationPlans } from 'src/file-system.js';
-export type { FileSystemFile, FileSystemTree, PlanDocument } from 'src/file-system.js';
+export type {
+	FileSystemFile,
+	FileSystemTree,
+	FileEntry,
+	FileListing,
+	FileContent,
+	FileChange,
+	FileChangeReceipt,
+	PlanDocument,
+} from 'src/file-system.js';
 
 export { Workers } from 'src/workers.js';
 export type { WorkerConfiguration, WorkerCreate, WorkerUpdate } from 'src/workers.js';
@@ -49,3 +58,5 @@ export { ManagedAgentConversations, managedAgentRuntime } from 'src/managed-agen
 export type { ManagedAgentOperationGrant } from 'src/managed-agent-conversations.js';
 
 export type { SiteAgentConnectionBinding, SiteAgentMcpBinding, SiteAgentSettingsUpdate } from 'src/sites.js';
+
+export { Commands } from 'src/commands.js';

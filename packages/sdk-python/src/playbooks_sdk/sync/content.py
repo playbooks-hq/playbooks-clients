@@ -4,6 +4,7 @@ from playbooks_sdk.content_types import (
     ArtifactExportOptions,
     ArtifactPrepareInput,
     ArtifactRegisterInput,
+    ArtifactRevision,
     ArtifactUpdateInput,
     TypedArtifactPrepareInput,
 )
@@ -154,6 +155,12 @@ class Artifacts(Listing):
 
     def prepare(self, data: ArtifactPrepareInput | TypedArtifactPrepareInput) -> Any:
         return self._action(f"{self._path}/prepare", "POST", dict(data))
+
+    def source(self, id: Identifier) -> Any:
+        return self._get(f"{self._path}/{identifier(id)}/typed-source")
+
+    def revise(self, id: Identifier, data: ArtifactRevision) -> Any:
+        return self._action(f"{self._path}/{identifier(id)}/typed-source", "PUT", dict(data))
 
     def update(self, id: Identifier, data: ArtifactUpdateInput) -> Any:
         return self._action(f"{self._path}/{identifier(id)}", "PUT", dict(data))

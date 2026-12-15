@@ -46,6 +46,40 @@ Previously adopted Chats expose `workspace.chats.template_setup(chat_id)` and `t
 
 Use `client.templates.versions(template_id)` and `client.templates.version(template_id, version_id)` to read published versions anonymously. Workspace listing managers can call `workspace.templates.unpublish(template_id)`, `archive(template_id)`, `unarchive(template_id)`, and `delete(template_id)`.
 
+## Workspace Commands
+
+The sync and async SDKs expose `workspace.commands.list/get/create/update/duplicate/archive/restore/delete`. List active Commands by default or pass `archived=True` for archived Commands and `query="customer"` to filter by search text. Creation takes `name`, `slug`, `description`, and `instructions`, plus optional configuration. Update and duplicate take the current `revision` in the payload. Archive, restore, and delete take `(command_id, revision)`. Only archived Commands can be deleted.
+
+```python
+workspace = client.workspaces.reference(workspace_id)
+command = workspace.commands.get(command_id)
+conversation = workspace.chats.conversation(chat_id)
+message = conversation.messages.create({
+    "command": {"uuid": command.uuid, "revision": command.revision},
+    "text": "Focus on customer questions from this week.",
+    "idempotencyKey": "weekly-customer-questions-2026-12-14",
+})
+```
+
+Await each network call with the async client. Message text is optional when submitting a Command. Use its current revision and inspect the response metadata's `operatorCommand` field for the recorded identity. API keys require `chats.resources` for Commands and additionally `chats.run` to submit one to a Chat.
+
+## Chat working files
+
+Both Python clients support individual reads and atomic changes. Await each network operation with the asynchronous client.
+
+```python
+chats = client.workspaces.reference(workspace_id).chats
+tree = chats.list_files(chat_id)
+label = chats.read_file(chat_id, "date.txt", revision=tree.revision)
+receipt = chats.apply_file_changes(chat_id, {
+    "revision": tree.revision,
+    "changes": [{"operation": "write", "path": label.path, "content": "September 18–20"}],
+})
+saved = chats.read_file(chat_id, label.path, revision=receipt["revision"])
+```
+
+Pass `"dryRun": True` in the batch to validate without saving. For binary reads use `encoding="base64"` and continue with the same revision and `offset` from `nextOffset` until it is null. On conflict or uncertain outcome inspect the current revision before retrying. See [available changes](../cli/README.md#chat-working-files).
+
 ## Sources and Artifacts
 
 Chat and Project Source and Artifact routes are pending public API publication and operational acceptance.
@@ -66,7 +100,36 @@ project.sources.copy_to_file_system(
 
 Add `activity_conversation_id` when the copy should appear in an authorized destination conversation.
 
-Use `workspace.chats.artifacts(chat_id)` or `project.artifacts` to list retained Artifacts and inspect their versions. `open(artifact_id, version=version_id)` and `preview(artifact_id, version=version_id)` return JSON-derived records. `export` and `download` return bytes. For `register(data)` and `prepare(data)`, pass Server field names. The `origin` dictionary uses a numeric `conversationId` and the numeric `chatId` or `projectId`. Preparation takes an `editingSource` with the saved revision and entry point, plus the selected `paths`. `update(artifact_id, data)` accepts `name`, `description`, and `activityConversationId`.
+Use `workspace.chats.artifacts(chat_id)` or `project.artifacts` to list retained Artifacts and inspect their versions. `open(artifact_id, version=version_id)` and `preview(artifact_id, version=version_id)` return JSON-derived records. `export` and `download` return bytes. For `register(data)` and `prepare(data)`, pass Server field names. For saved files the `origin` dictionary uses a numeric `conversationId` and the numeric `chatId` or `projectId`. Preparation takes an `editingSource` with the saved revision and entry point, plus the selected `paths`. `update(artifact_id, data)` accepts `name`, `description`, and `activityConversationId`.
+
+For existing Docs, Sheets and Custom Artifacts edit a single snapshot. Review the audience before saving because viewers may see the new checkpoint immediately.
+
+A Custom source can contain `collection`, `view` or both. Keep both parts and any local assets when revising a checkpoint. Only Custom Artifacts qualify for Marketplace publication.
+
+```python
+from uuid import uuid4
+
+artifacts = workspace.chats.artifacts(chat_id)
+review = artifacts.source(artifact_id).to_dict()
+# After reviewing the audience, update the date in this single-tab Doc.
+typed = review["typedSource"]
+blocks = typed["source"].get("blocks", [])
+if (typed["artifactKind"] != "docs" or not blocks
+        or blocks[0].get("text") != "October 10–11" or blocks[0].get("runs")):
+    raise ValueError("Review the current document before editing.")
+blocks[0]["text"] = "October 16–17"
+request = {
+    "requestId": str(uuid4()),
+    "expectedVersionId": review["versionId"],
+    "expectedSourceRevision": review["sourceRevisionId"],
+    "expectedAudienceRevision": review["audienceRevision"],
+    "typedSource": review["typedSource"],
+}
+saved = artifacts.revise(artifact_id, request)
+latest = artifacts.source(artifact_id).to_dict()
+```
+
+With the async client, await `source` and `revise`. Compare the checkpoint and saved content, reload on conflict and reuse a request ID only for the identical request. An unchanged submission is rejected. Typed `prepare` creates a new Artifact using conversation and owner UUIDs.
 
 ## Conversation Plans
 

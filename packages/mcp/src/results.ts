@@ -50,7 +50,12 @@ export const commandResultToToolResult = (result: CommandResult): CallToolResult
 	if (result.exitCode !== 0) {
 		for (const text of [result.stderr, result.stdout]) {
 			const parsed = z.object({ error: errorSchema }).passthrough().safeParse(parse(text));
-			if (parsed.success) return jsonToolResult(parsed.data, true);
+			if (parsed.success) {
+				const { error } = parsed.data;
+				if (error.status === 422 && error.description.includes('--yes'))
+					error.description = error.description.replace('--yes', 'confirm: true');
+				return jsonToolResult(parsed.data, true);
+			}
 		}
 		return errorToolResult(
 			new AdapterError(502, 'The CLI failed without a valid error envelope. Inspect resource state before retrying.'),

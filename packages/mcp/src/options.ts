@@ -2,7 +2,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-export const toolsets = ['core', 'operator', 'discovery', 'templates', 'workspace', 'project', 'local'] as const;
+export const toolsets = [
+	'core',
+	'operator',
+	'discovery',
+	'sites',
+	'templates',
+	'workspace',
+	'project',
+	'local',
+] as const;
 export type Toolset = (typeof toolsets)[number];
 export interface ServerOptions {
 	config: string;
@@ -25,7 +34,7 @@ export const parseOptions = (args: string[]): ServerOptions => {
 	});
 	const requested = values.toolsets!.split(',');
 	if (requested.some(value => value !== 'all' && !toolsets.includes(value as Toolset)))
-		throw new Error('Unknown toolset. Use core, operator, discovery, templates, workspace, project, local, or all.');
+		throw new Error(`Unknown toolset. Use ${toolsets.join(', ')}, or all.`);
 	if (values.config !== undefined && !values.config.trim()) throw new Error('--config requires a path.');
 	return {
 		config: path.resolve(values.config ?? path.join(os.homedir(), '.config/playbooks/config.json')),

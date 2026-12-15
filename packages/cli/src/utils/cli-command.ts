@@ -13,7 +13,10 @@ export const run =
 			if (options._?.length) throw new CliError(422, 'Unexpected positional arguments. See --help.');
 			const interactive = process.stdout.isTTY && !options.json && !options.select;
 			const stop =
-				interactive && process.stderr.isTTY && process.env.TERM !== 'dumb'
+				interactive &&
+				!['chat', 'resume', 'ask'].includes(options.commandTitle) &&
+				process.stderr.isTTY &&
+				process.env.TERM !== 'dumb'
 					? requestProgress(options.commandTitle?.endsWith(' stream') ? 0 : 300)
 					: undefined;
 			let response;

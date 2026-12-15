@@ -62,6 +62,8 @@ class _TypedArtifactSource(TypedDict):
         "whiteboard",
         "calendar",
         "reminders",
+        "tasks",
+        "custom",
         "data",
     ]
     schemaVersion: Literal[1]
@@ -73,6 +75,20 @@ class TypedArtifactPrepareInput(TypedDict):
     name: str
     origin: _TypedArtifactOrigin
     typedSource: _TypedArtifactSource
+
+
+class EditableArtifactSource(TypedDict):
+    artifactKind: Literal["docs", "sheets", "custom"]
+    schemaVersion: Literal[1]
+    source: dict[str, object]
+
+
+class ArtifactRevision(TypedDict):
+    requestId: str
+    expectedVersionId: str
+    expectedSourceRevision: str
+    expectedAudienceRevision: str
+    typedSource: EditableArtifactSource
 
 
 class ArtifactExportOptions(TypedDict, total=False):

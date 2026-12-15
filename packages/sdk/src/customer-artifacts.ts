@@ -21,8 +21,9 @@ export type CustomerArtifactKind =
 	| 'video'
 	| 'calendar'
 	| 'reminders'
-	| 'data'
-	| 'web';
+	| 'tasks'
+	| 'custom'
+	| 'data';
 
 type ArtifactScope = 'chat' | 'project';
 type Origin<Scope extends ArtifactScope> = { conversationId: number } & (Scope extends 'chat'
@@ -79,10 +80,31 @@ export interface CustomerTypedArtifactPrepare<Scope extends ArtifactScope = Arti
 	name: string;
 	origin: TypedOrigin<Scope>;
 	typedSource: {
-		artifactKind: Exclude<CustomerArtifactKind, 'web' | 'image' | 'video'>;
+		artifactKind: Exclude<CustomerArtifactKind, 'image' | 'video'>;
 		schemaVersion: 1;
 		source: Record<string, unknown>;
 	};
+}
+
+export interface EditableArtifactSource {
+	artifactKind: 'docs' | 'sheets' | 'custom';
+	schemaVersion: 1;
+	source: Record<string, unknown>;
+}
+export interface ArtifactEdit {
+	artifactId: string;
+	versionId: string;
+	sourceRevisionId: string;
+	audience: { visibility: 'private' | 'workspace'; publicAccess: boolean; directGrants: number };
+	audienceRevision: string;
+	typedSource: EditableArtifactSource;
+}
+export interface ArtifactRevision {
+	requestId: string;
+	expectedVersionId: string;
+	expectedSourceRevision: string;
+	expectedAudienceRevision: string;
+	typedSource: EditableArtifactSource;
 }
 
 export interface CustomerArtifactUpdate {
@@ -199,6 +221,17 @@ export class CustomerArtifacts<Scope extends ArtifactScope> {
 	}
 	prepare(input: CustomerArtifactPrepare<Scope> | CustomerTypedArtifactPrepare<Scope>) {
 		return action<CustomerArtifactData>(this.#transport, `${this.#path}/prepare`, 'POST', input);
+	}
+	source(id: Identifier) {
+		return get<ArtifactEdit>(this.#transport, `${this.#path}/${identifier(id)}/typed-source`);
+	}
+	revise(id: Identifier, input: ArtifactRevision) {
+		return action<CustomerArtifactData & { sourceRevisionId: string }>(
+			this.#transport,
+			`${this.#path}/${identifier(id)}/typed-source`,
+			'PUT',
+			input,
+		);
 	}
 	update(id: Identifier, input: CustomerArtifactUpdate) {
 		return action<CustomerArtifactData>(this.#transport, `${this.#path}/${identifier(id)}`, 'PUT', input);

@@ -97,6 +97,8 @@ export const contentTools: ToolDefinition[] = owners.flatMap(({ owner, prefix, t
 					'whiteboard',
 					'calendar',
 					'reminders',
+					'tasks',
+					'custom',
 					'data',
 				]),
 				schemaVersion: z.literal(1),
@@ -114,12 +116,43 @@ export const contentTools: ToolDefinition[] = owners.flatMap(({ owner, prefix, t
 		frameId: { flag: 'frame-id', description: 'Exact frame ID for a Design export.' },
 	};
 	const artifactOperations = [
+		{
+			operation: 'source',
+			description:
+				'Read editable Docs, Sheets or Custom Artifact source with the current checkpoint and audience. Requires editing access to the origin and Artifact.',
+			options: artifact,
+		},
+		{
+			operation: 'revise',
+			description:
+				'Append a checkpoint to the existing Artifact. Review visibility and direct grants first. Public viewers may see the change immediately. Reuse requestId only for the identical submission.',
+			options: {
+				...artifact,
+				confirm: {
+					flag: 'yes',
+					kind: 'boolean' as const,
+					description: 'Confirm this exact edit for the reviewed audience.',
+				},
+			},
+			dataSchema: z.strictObject({
+				requestId: text,
+				expectedVersionId: text,
+				expectedSourceRevision: text,
+				expectedAudienceRevision: text,
+				typedSource: z.strictObject({
+					artifactKind: z.enum(['docs', 'sheets', 'custom']),
+					schemaVersion: z.literal(1),
+					source: z.record(z.string(), z.json()),
+				}),
+			}),
+		},
 		{ operation: 'get', description: 'Inspect a retained Artifact version.', options: { ...artifact, version } },
 		{ operation: 'versions', description: 'List retained versions of this Artifact.', options: { ...artifact, page } },
 		{ operation: 'export', description: 'Return saved Artifact bytes as Base64.', options: exportOptions },
 		{
 			operation: 'prepare',
-			description: 'Prepare an Artifact from explicitly selected saved content and a stable request ID.',
+			description:
+				'Create a typed Artifact with a conversation UUID, or prepare reviewed Web files at their exact saved revision. Reuse a stable request ID. Only Web preparation accepts artifactId for an update.',
 			options: scope,
 			dataSchema: customerPrepare,
 		},
@@ -184,6 +217,7 @@ export const contentTools: ToolDefinition[] = owners.flatMap(({ owner, prefix, t
 		{
 			command: `${prefix} artifacts`,
 			description: 'List Artifacts retained for this resource.',
+			alsoIn: 'core',
 			toolset,
 			readOnly: true,
 			destructive: false,
@@ -200,7 +234,8 @@ export const contentTools: ToolDefinition[] = owners.flatMap(({ owner, prefix, t
 				description,
 				toolset,
 				readOnly: !dataSchema,
-				destructive: false,
+				alsoIn: ['get', 'source', 'revise', 'versions', 'preview'].includes(operation) ? 'core' : undefined,
+				destructive: operation === 'revise',
 				options,
 				dataSchema,
 			}),

@@ -15,7 +15,7 @@ export const siteTools: ToolDefinition[] = [
 	{
 		command: 'site preview refresh',
 		description: 'Refresh deployed page preview metadata without changing the release.',
-		toolset: 'core',
+		toolset: 'sites',
 		readOnly: false,
 		destructive: false,
 		options: {
@@ -59,7 +59,7 @@ export const siteTools: ToolDefinition[] = [
 	{
 		command: 'site create',
 		description: 'Create a Site with an optional same-Workspace Project component or Chat static source.',
-		toolset: 'core',
+		toolset: 'sites',
 		readOnly: false,
 		destructive: false,
 		options: {
@@ -74,7 +74,7 @@ export const siteTools: ToolDefinition[] = [
 	{
 		command: 'site update',
 		description: 'Rename a Site.',
-		toolset: 'core',
+		toolset: 'sites',
 		readOnly: false,
 		destructive: false,
 		options: {
@@ -113,7 +113,7 @@ export const siteTools: ToolDefinition[] = [
 	{
 		command: 'site source connect',
 		description: 'Connect this Site to an authorized Project component or eligible Chat static output.',
-		toolset: 'core',
+		toolset: 'sites',
 		readOnly: false,
 		destructive: false,
 		options: {
@@ -133,7 +133,7 @@ export const siteTools: ToolDefinition[] = [
 	{
 		command: 'site source disconnect',
 		description: 'Disconnect the source while preserving live content, data and retained releases.',
-		toolset: 'core',
+		toolset: 'sites',
 		readOnly: false,
 		destructive: true,
 		options: {
@@ -206,7 +206,7 @@ export const siteTools: ToolDefinition[] = [
 		command: 'site deploy',
 		description:
 			'Deploy exactly the reviewed component and revisions to this Site. Returns an accepted release receipt. Use the Site release tool with its UUID to observe progress.',
-		toolset: 'core',
+		toolset: 'sites',
 		readOnly: false,
 		destructive: true,
 		options: {
@@ -239,7 +239,7 @@ export const siteTools: ToolDefinition[] = [
 		command: 'site redeploy',
 		description:
 			'Redeploy retained Site content using validated current Site configuration. Returns an accepted release receipt. Use the Site release tool with its UUID to observe progress.',
-		toolset: 'core',
+		toolset: 'sites',
 		readOnly: false,
 		destructive: true,
 		options: {
@@ -265,7 +265,7 @@ export const siteTools: ToolDefinition[] = [
 		command: 'site rollback',
 		description:
 			'Restore an eligible retained release and return an accepted release receipt. Use the Site release tool with its UUID to observe progress. Application data is preserved.',
-		toolset: 'core',
+		toolset: 'sites',
 		readOnly: false,
 		destructive: true,
 		options: {
@@ -374,7 +374,7 @@ siteTools.push(
 	{
 		command: 'site logs',
 		description: 'Read Site production logs retained for seven days, optionally for one release.',
-		toolset: 'core',
+		toolset: 'sites',
 		readOnly: true,
 		destructive: false,
 		options: {
@@ -392,7 +392,7 @@ siteTools.push(
 	{
 		command: 'site log',
 		description: 'Inspect one Site log entry and related request output.',
-		toolset: 'core',
+		toolset: 'sites',
 		readOnly: true,
 		destructive: false,
 		options: {
@@ -405,7 +405,7 @@ siteTools.push(
 	{
 		command: 'site analytics',
 		description: 'Inspect Site production request traffic, response statuses and latency.',
-		toolset: 'core',
+		toolset: 'sites',
 		readOnly: true,
 		destructive: false,
 		options: {
@@ -677,7 +677,7 @@ siteTools.push(
 	...operationalTools.map(tool => ({
 		command: tool.command,
 		description: tool.description,
-		toolset: 'core' as const,
+		toolset: 'sites' as const,
 		readOnly: tool.readOnly ?? (!tool.fields && !tool.confirm),
 		destructive: Boolean(tool.confirm),
 		options: {

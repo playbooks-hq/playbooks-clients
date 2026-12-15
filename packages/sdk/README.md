@@ -138,6 +138,39 @@ SDK pages start at **0**, matching the Server, CLI, and MCP. Resource lists defa
 
 Chat schedules use `workspace.chatSchedules.list/get/preview/create/update`. Creation requires a stable `idempotencyKey`, a self-contained instruction, and timing; `originConversationId` is optional provenance. Use frequency "interval" with a whole number of elapsed minutes in intervalMinutes, or supply a local time and IANA timezone for a calendar recurrence. Explicit references and attachments travel with the saved instruction. Each occurrence starts a fresh Chat conversation under current authority. Mutations require `expectedRevision`; `action: "run"` also requires a stable `idempotencyKey`. Reuse that key after an uncertain response. Inspect occurrence history for its exact conversation, completion, and actual model.
 
+## Workspace Commands
+
+Use `workspace.commands` to list, read, create, update, duplicate, archive, restore, and delete saved Commands. The list defaults to active Commands. Pass `{ archived: true }` to list archived Commands, or `{ query: 'customer' }` to filter by search text. Creation takes `name`, `slug`, `description`, and `instructions`, plus optional configuration. Update and duplicate take the current `revision` in the input object. Archive, restore, and delete take `(commandId, revision)`. Only archived Commands can be deleted.
+
+```ts
+const command = await workspace.commands.get('COMMAND_UUID');
+const commandChat = await workspace.chats.conversation('CHAT_UUID');
+const commandMessage = await commandChat.messages.create({
+  command: { uuid: command.uuid, revision: command.revision },
+  text: 'Focus on customer questions from this week.',
+  idempotencyKey: 'weekly-customer-questions-2026-12-14',
+});
+```
+
+Message text is optional when submitting a Command. Use its current revision and inspect `commandMessage.metadata?.operatorCommand` for the recorded Command identity. API keys require `chats.resources` for Commands and additionally `chats.run` to submit one to a Chat.
+
+## Chat working files
+
+Use the tree revision returned by `list()`. A single batch updates selected files under the caller’s Chat permissions. Dry runs validate the batch on Server and leave the revision unchanged.
+
+```ts
+const files = workspace.chats.fileSystem('CHAT_UUID');
+const { revision } = await files.list();
+const label = await files.read('date.txt', { revision });
+const receipt = await files.apply({
+  revision,
+  changes: [{ operation: 'write', path: label.path, content: 'September 18–20' }],
+});
+const savedFile = await files.read(label.path, { revision: receipt.revision });
+```
+
+Use `dryRun: true` for review. For binary content use `encoding: 'base64'`. Continue chunked reads with the same revision and `offset: nextOffset` until null. Reconcile conflicts and uncertain writes against the current file contents before retrying. See [available changes](../cli/README.md#chat-working-files).
+
 ## Chat and Project content
 
 Load a Chat's conversation by Chat ID when you already know its Workspace. The SDK verifies the Chat and owning Workspace from the Chat response.
@@ -175,7 +208,35 @@ if (source) {
 
 `scope.chats.artifacts(chatId)` and `project.artifacts` expose `list`, `get`, `versions`, `open`, `preview`, `export`, and `download`. The reads for an individual Artifact accept an optional version, except `versions`, which takes pagination options. `open` returns isolated-preview details and a short-lived grant. `preview` returns JSON with HTML, version ID, and checksum. `export` and `download` return bytes.
 
-For registration or preparation, pass a numeric `origin.conversationId` and the numeric `origin.chatId` or `origin.projectId`. `register` requires an exact editing source or source receipt. `prepare` takes a saved editing source revision, entry point, and dependency paths. Use `update(artifactId, { name, description, activityConversationId })` for metadata.
+For registration or preparation from saved files, pass a numeric `origin.conversationId` and the numeric `origin.chatId` or `origin.projectId`. `register` requires an exact editing source or source receipt. `prepare` takes a saved editing source revision, entry point, and dependency paths. Use `update(artifactId, { name, description, activityConversationId })` for metadata.
+
+For a Doc, Sheet or Custom Artifact use `source` and `revise` on the existing Artifact. Keep one editable snapshot because SDK resource getters return copies. Check the audience before saving. Existing viewers can see the new checkpoint immediately.
+
+A Custom source can contain `collection`, `view` or both. Keep both parts and any local assets when revising a checkpoint. Only Custom Artifacts qualify for Marketplace publication.
+
+```ts
+const artifacts = scope.chats.artifacts('CHAT_UUID');
+const artifactId = 'ARTIFACT_UUID';
+const review = (await artifacts.source(artifactId)).toJSON();
+// After reviewing the audience, update the date in this single-tab Doc.
+const { artifactKind, source: doc } = review.typedSource;
+const first = Array.isArray(doc.blocks) ? doc.blocks[0] : undefined;
+if (artifactKind !== 'docs' || first?.text !== 'October 10–11' || first.runs) {
+  throw new Error('Review the current document before editing.');
+}
+first.text = 'October 16–17';
+const request = {
+  requestId: crypto.randomUUID(),
+  expectedVersionId: review.versionId,
+  expectedSourceRevision: review.sourceRevisionId,
+  expectedAudienceRevision: review.audienceRevision,
+  typedSource: review.typedSource,
+};
+const saved = await artifacts.revise(artifactId, request);
+const latest = await artifacts.source(artifactId);
+```
+
+Compare the checkpoint and actual changes. An unchanged submission is rejected. On conflict reload and reconcile. Reuse the same request only to recover an identical submission. Typed `prepare` creates a new Artifact using conversation and owner UUIDs.
 
 ## Marketplace templates
 

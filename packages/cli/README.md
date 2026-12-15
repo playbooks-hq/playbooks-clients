@@ -10,7 +10,7 @@ Manage Playbooks resources from your terminal. Use a saved workspace or pass `--
 Requires Node.js 22.12 or newer.
 
 ```sh
-npm install --global @playbooks/cli@2.0.0
+npm install --global @playbooks/cli@latest
 ```
 
 ## Connect
@@ -28,6 +28,20 @@ Browser sign-in saves an automatically renewed CLI session in a credentials file
 For automation, provide `PLAYBOOKS_TOKEN` through your secret manager. Alternatively, pipe a key to `login --token-stdin` to store it locally. Use a scoped developer API key from Playbooks Account settings. Application API keys cannot authenticate the CLI. Never put keys in command arguments or project references.
 
 `workspace current` shows the saved workspace. `workspace clear` clears local selection without leaving membership or signing out. Commands never silently switch tenants.
+
+## Work with an Operator
+
+Check `playbooks --help` for installed support. In an interactive terminal, `playbooks` or `playbooks chat` lets you choose a Workspace and start or select a Chat or Project conversation. Use `resume` to select existing work only. Opening a conversation reads recent history and runs without submitting work. The Operator runs in Playbooks. It receives no access to your local shell or files.
+
+```sh
+playbooks chat --workspace W --chat C
+playbooks resume --workspace W --project P --conversation V --branch 12
+playbooks ask "Plan the weekend workshop schedule" --workspace W --chat C --mode plan --request-id REQUEST_UUID --yes --json
+```
+
+A message can consume credits, including in Plan mode. Review the destination and settings before confirming. Use `/plan` (default), `/execute` or `/model ID` to change future turns. Use `/multi` for multiple lines, then `/send` or `/cancel`. For ongoing work use `/queue TEXT` or `/steer TEXT` where supported. Use `/history`, `/status`, `/follow ID` and `/open` to inspect work. `/open MESSAGE_ID` takes you to a specific message in the Studio. In Chats, `/files` lists remote working files. `/exit` and Ctrl-C disconnect. Use `/stop ID` to explicitly request cancellation and verify the outcome.
+
+For automation, use the resource commands or `ask`. A one-shot request requires `--workspace` and either `--chat` or both `--project` and `--conversation`. Pin a Project branch for retries. Use `--max-credits` for a per-request Project limit. With `--json` or noninteractive input, submission requires `--yes`. The receipt identifies the message and request. Check the run for completion. If submission is interrupted, inspect history before retrying the identical request with the same `--request-id`. Direct content edits have their own commands and do not start an Operator.
 
 ## Work with Projects
 
@@ -71,11 +85,56 @@ Message lists accept `--cursor <cursor>` and `--page-size 1-100`. Use the Server
 
 Project and Workspace streams only observe; opening or reconnecting a stream never starts execution and requires no confirmation. Terminal streams show text; `--json` or piped output emits newline-delimited `{ event, data }` records, followed by a `run-status` event when the Server sends an authoritative finish. Closing the connection alone does not establish completion. Streams do not support `--select`.
 
-Streams stop after 1,800 seconds by default; use `--timeout <seconds>` to change this. Connection and inactivity timeouts also apply. Waiting for input or approval is reported separately from completion. Failures and incomplete streams return a nonzero exit code. Streams never reconnect automatically, and Ctrl-C stops observation without canceling remote work. Interactive chat, approval submission, and run retry/cancel commands remain deferred.
+Streams stop after 1,800 seconds by default; use `--timeout <seconds>` to change this. Connection and inactivity timeouts also apply. Waiting for input or approval is reported separately from completion. Failures and incomplete streams return a nonzero exit code. Streams never reconnect automatically, and Ctrl-C stops observation without canceling remote work. Check the selected resource’s command help for available run controls. These commands run in command mode.
 
 ## Conversation read state
 
 Use `workspace messages --chat CHAT_UUID --conversation CONVERSATION_UUID --json` to load a Chat history window. Pass that window's `meta.readObservedAt` and the last reviewed message ID to `workspace chat conversation read --chat CHAT_UUID --conversation CONVERSATION_UUID --observed-at TIMESTAMP --through-message-id MESSAGE_ID`. Use zero for empty history. When a scoped developer key omits Workspace ownership from a conversation response, supply the owning `--chat` to Chat conversation, message, and Plan commands.
+
+## Chat working files
+
+Check `playbooks --version` and `playbooks content --help` for installed support. With a compatible Server, select the Chat and read its tree revision before editing. Use the tree revision even if you already have a Chat metadata revision.
+
+```sh
+playbooks content list --workspace W --chat C --json
+playbooks content read --workspace W --chat C --path index.html --revision R --json
+playbooks content write --workspace W --chat C --path index.html --file ./index.html --revision R --dry-run
+playbooks content write --workspace W --chat C --path index.html --file ./index.html --revision R --yes --json
+playbooks content preview --workspace W --chat C --revision SAVED_REVISION --json
+```
+
+Use the returned `revision` for verification. For binary files or text over 512 KiB, use `--encoding base64` and continue with `--offset` set to each `nextOffset` and the original revision until null. Local `--file` accepts up to 20 MiB. A dry run sends the proposed content to Server for validation without saving.
+
+Apply related changes atomically with `playbooks content apply --workspace W --chat C --data - --dry-run --json`. Send one JSON object on stdin (up to 1 MiB).
+
+```json
+{
+  "revision": "REVIEWED_REVISION",
+  "changes": [
+    {"operation":"write","path":"date.txt","content":"September 18–20"},
+    {"operation":"move","path":"guide.pdf","destination":"archive/guide.pdf"},
+    {"operation":"remove","path":"expired.txt"}
+  ]
+}
+```
+
+After review, repeat with `--yes` instead of `--dry-run`. Each file path may appear once. Writes replace a single file. Moves require an unused destination. Reinspect current checksums and contents after a conflict or uncertain response. Saves affect the Chat working tree without starting an Operator, updating an Artifact checkpoint or releasing a Site.
+
+For a full-tree replacement, `workspace chat file-system replace` requires confirmation and removes omitted files. Download writes a new local ZIP. Preview HTML belongs in a credential-free sandbox.
+
+## Edit an existing Artifact
+
+For a Doc, Sheet or Custom Artifact, read the current checkpoint and audience from its editing origin. The same commands work with `project artifact` and `--project P`.
+
+A Custom source can contain `collection`, `view` or both. Keep both parts and any local assets when revising a checkpoint. Only Custom Artifacts qualify for Marketplace publication.
+
+```sh
+playbooks workspace chat artifact source --workspace W --chat C --artifact A --json
+playbooks workspace chat artifact revise --workspace W --chat C --artifact A --data - --yes --json < reviewed-edit.json
+playbooks workspace chat artifact versions --workspace W --chat C --artifact A --json
+```
+
+Prepare the JSON body with a fresh UUID as `requestId`, the full edited `typedSource` and the reviewed `versionId`, `sourceRevisionId` and `audienceRevision` as `expectedVersionId`, `expectedSourceRevision` and `expectedAudienceRevision`. A save appends a checkpoint visible to the existing audience, potentially including public viewers. Re-read the source to verify the content. On conflict review the latest state before making a new edit. For an uncertain response reuse the same request ID only with the identical body.
 
 ## Sources and Artifacts
 
@@ -162,7 +221,7 @@ Development and shared release preparation are documented in the [workspace READ
 
 CLI flags and JSON output remain the terminal contract. CLI and SDK pages start at 0 and preserve Server metadata. `--json` produces plain API data rather than SDK resource internals. File transfers with local paths refuse to overwrite existing downloads. Content commands that return Base64 write it to the response. Mutations retain their confirmation requirements.
 
-Use `playbooks mcp install codex` to configure the [MCP package](../mcp/README.md) for an agent client. MCP calls this executable; neither package should be imported as an application API client. Use the SDK for that purpose.
+Use `playbooks doctor` to check sign-in and local Codex registration. It does not connect to the editor. Use `playbooks mcp install codex` to configure the [MCP package](../mcp/README.md) for an agent client. MCP calls this executable; neither package should be imported as an application API client. Use the SDK for that purpose.
 
 For local development before publication, run `node packages/cli/dist/index.cjs --help` from the workspace root after building. Shared versioning, isolated tarball verification, and release preparation are described in the [workspace README](../../README.md).
 

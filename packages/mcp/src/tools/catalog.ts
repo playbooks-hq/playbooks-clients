@@ -15,6 +15,7 @@ import { projectTestTools } from 'src/tools/project-tests.js';
 import { resourceAccessTools } from 'src/tools/resource-access.js';
 import { siteTools } from 'src/tools/sites.js';
 import { templatesTools } from 'src/tools/templates.js';
+import { workingFileTools } from 'src/tools/working-files.js';
 import { workspaceChatsTools } from 'src/tools/workspace-chats.js';
 import { workspaceConfigurationTools } from 'src/tools/workspace-configuration.js';
 import { workspaceDomainsTools } from 'src/tools/workspace-domains.js';
@@ -29,6 +30,7 @@ export const catalog: ToolDefinition[] = (
 		...coreTools,
 		...resourceAccessTools,
 		...agentTools,
+		...workingFileTools,
 		...siteTools,
 		...discoveryTools,
 		...workspaceConfigurationTools,
@@ -66,4 +68,8 @@ export const catalog: ToolDefinition[] = (
 	.concat(projectTestTools, contentTools, contentConversationTools);
 
 export const selectTools = (options: ServerOptions) =>
-	catalog.filter(tool => options.toolsets.includes(tool.toolset) && (!options.readOnly || tool.readOnly));
+	catalog.filter(
+		tool =>
+			(options.toolsets.includes(tool.toolset) || (tool.alsoIn && options.toolsets.includes(tool.alsoIn))) &&
+			(!options.readOnly || tool.readOnly),
+	);

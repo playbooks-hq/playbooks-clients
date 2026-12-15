@@ -23,11 +23,13 @@ Complete sign-in in your browser before starting MCP. The installer also accepts
 
 ## Configuration
 
+Prefer the CLI installer. For manual configuration replace `VERSION` with the matching published CLI version from `playbooks --version`. After reconnecting, check the running version and available tools with `playbooks_help`. Earlier releases may expose a different catalog.
+
 ```sh
-npx -y @playbooks/mcp@2.0.0
-npx -y @playbooks/mcp@2.0.0 --toolsets core,operator,discovery,project
-npx -y @playbooks/mcp@2.0.0 --toolsets all --read-only
-npx -y @playbooks/mcp@2.0.0 --config /absolute/path/config.json
+npx -y @playbooks/mcp@VERSION
+npx -y @playbooks/mcp@VERSION --toolsets core,operator,discovery,project
+npx -y @playbooks/mcp@VERSION --toolsets all --read-only
+npx -y @playbooks/mcp@VERSION --config /absolute/path/config.json
 ```
 
 The default config is `~/.config/playbooks/config.json`. Use the same `--config` path when authenticating with the CLI. The config is fixed for an MCP connection; tools cannot change credentials or saved Workspace selection.
@@ -36,17 +38,18 @@ Private tools require an explicit `workspace`. Tools targeting an existing Proje
 
 | Toolset | Contents | Default |
 | --- | --- | --- |
-| `core` | Identity, accepted external resource grants, Workspace discovery, Projects, preflight, publication, releases, logs | Yes |
-| `operator` | Project conversations, messages, and run inspection | Yes |
+| `core` | Identity, grants, Chat discovery and creation, working files, Projects, Artifact inspection and edits, Site inspection and preflight | Yes |
+| `operator` | Chat and Project conversations, messages and run inspection | Yes |
 | `discovery` | Public Templates, categories, collections, creators | Yes |
-| `templates` | Workspace-owned Templates and publication | No |
-| `workspace` | Workspace administration, resource visibility and sharing, configuration, financial observations, Workspace Operator | No |
+| `sites` | Site administration, deployment, recovery, logs and analytics | No |
+| `templates` | Workspace-owned listings and lifecycle | No |
+| `workspace` | Workspace administration, resource visibility and sharing, configuration, financial observations, Chat conversations and Workers | No |
 | `project` | Project configuration, source, checkpoints, administration, scheduled messages | No |
 | `local` | Browser opening, file transfers, source import, export | No |
 
 `--toolsets` replaces the default selection; `all` enables every group. `--read-only` removes tools marked as mutating regardless of group selection, including local file writes. It narrows the MCP tool surface; Server permissions remain authoritative. Restart the MCP connection after changing options.
 
-`playbooks_help` lists the enabled tools and can show an individual tool's input schema. Command names map directly to tools: `project message create` becomes `playbooks_project_message_create`.
+`playbooks_help` lists the enabled tools and can show an individual tool's input schema. Lookup accepts host-normalized underscores for hyphens and distinguishes disabled groups from unknown tools and read-only restrictions. Command names map directly to tools: `project message create` becomes `playbooks_project_message_create`.
 
 The `templates` toolset provides listing discovery, owned listing metadata, and lifecycle actions. Open Playbooks to review and publish a source version or remix a listing in Explore. A Workspace template bundles eligible Artifacts, Site editing copies, and Workspace settings into a new private Workspace. A previously adopted Chat's `playbooks_workspace_chat_template_setup` lists safe import options. Use `playbooks_workspace_chat_template_item` to inspect immutable content before `playbooks_workspace_chat_template_import`, which requires package keys, an idempotency key, acknowledgment, and `confirm: true`. Connector and MCP setup remains separate.
 
@@ -55,6 +58,10 @@ Owned Template lifecycle tools `playbooks_workspace_template_unpublish`, `playbo
 ## Content and conversation state
 
 The `workspace` toolset covers Chat Sources and Artifacts and the `project` toolset covers Project Sources and Artifacts. Source tools list, get, preview, download, review copy targets, and copy exact versions into the File system. Copying requires a reviewed destination revision and path. Project copies also require `expectedBranchId` from the target. Use `playbooks_project_source_get` for a supplied Source and `playbooks_project_source` for Git source control.
+
+For existing Docs, Sheets and Custom Artifacts, `core` includes list, get, versions, preview, source and revise. Use `playbooks_workspace_chat_artifact_source` or `playbooks_project_artifact_source` with the owning Workspace, resource and Artifact. Review visibility, public access and grants. A new checkpoint may be visible immediately. Send the complete edited `typedSource`, a stable UUID as `requestId` and the reviewed `versionId`, `sourceRevisionId` and `audienceRevision` as `expectedVersionId`, `expectedSourceRevision` and `expectedAudienceRevision` inside `data` to `playbooks_workspace_chat_artifact_revise` or `playbooks_project_artifact_revise`. Set `confirm: true` outside `data` for the approved save. Verify by reading the source again. On conflict, reload and reconcile. Identical retries must reuse the request ID.
+
+A Custom source can contain `collection`, `view` or both. Keep both parts and any local assets when revising a checkpoint. Only Custom Artifacts qualify for Marketplace publication.
 
 Artifact workflows list and inspect retained versions, export selected versions, prepare from saved content, and update metadata. They also support opening, previewing, downloading, and registration. Byte operations return Base64. Use the SDK or direct CLI for larger files. MCP caps CLI output at 8 MiB, which allows roughly 6 MiB of raw bytes. Preview HTML and viewing information refer to the isolated Artifact host and are returned as data.
 
@@ -68,6 +75,8 @@ Site deploy, redeploy, and rollback return an accepted release receipt. Inspect 
 
 ## Run Project work
 
+To edit Chat files directly, use `playbooks_workspace_chats` and `playbooks_workspace_chat` to resolve the target. Pass explicit `workspace` and `chat` to `playbooks_content_list` and `playbooks_content_read`. Use the [CLI batch format](../cli/README.md#chat-working-files) in `data` for `playbooks_content_apply`. Validate with `data.dryRun: true`. To save, omit dryRun and pass `confirm: true` after review. Read back the new revision and use `playbooks_content_preview` for supported previews. A local ZIP download requires `local` and cannot run in read-only mode.
+
 Use `playbooks_workspace_list` to find an authorized Workspace, then call `playbooks_projects` with `{ "workspace": "WORKSPACE_UUID" }`.
 
 To submit Operator work, call `playbooks_project_message_create`:
@@ -76,6 +85,7 @@ To submit Operator work, call `playbooks_project_message_create`:
 {
   "workspace": "WORKSPACE_UUID",
   "project": "PROJECT_UUID",
+  "conversation": "CONVERSATION_UUID",
   "data": { "text": "Review authentication", "mode": "plan", "idempotencyKey": "UNIQUE_REQUEST_KEY" },
   "confirm": true
 }
@@ -83,7 +93,7 @@ To submit Operator work, call `playbooks_project_message_create`:
 
 Acceptance may mean queued work, clarification, a comment, or a run. Inspect the returned message and use `playbooks_project_runs` and `playbooks_project_run` to observe an explicitly selected attempt. Waiting is not completion. Message deletion cancels queued work and retains history; it does not cancel an active run.
 
-For publication, inspect `playbooks_project_preflight`, then pass its reviewed `expectedRevision` in `data` to `playbooks_project_publish` with `confirm: true`. Inspect the returned release using `playbooks_project_release`. Publishing and Operator execution can incur usage charges.
+For a Site release inspect `playbooks_site_release-options` and `playbooks_site_preflight`. After authorization use `playbooks_site_deploy` from the `sites` group for that exact destination and revision. Follow the returned release with `playbooks_site_release` and verify the serving release. Deployment and Operator execution can incur usage charges.
 
 Tools use structured `data` objects, delivered to the CLI through stdin. Fields such as revisions, idempotency keys, permissions, and budgets retain their CLI/Server meaning. A `confirm` field defaults to false and maps to the CLI's `--yes`; the calling client remains responsible for obtaining user authorization.
 
@@ -98,7 +108,7 @@ For Claude (`~/.claude.json`) and Cursor (`~/.cursor/mcp.json`), merge this entr
 ```json
 {
   "mcpServers": {
-    "playbooks": { "command": "npx", "args": ["-y", "@playbooks/mcp@2.0.0"] }
+    "playbooks": { "command": "npx", "args": ["-y", "@playbooks/mcp@VERSION"] }
   }
 }
 ```
@@ -108,7 +118,7 @@ For Codex (`~/.codex/config.toml`):
 ```toml
 [mcp_servers.playbooks]
 command = "npx"
-args = ["-y", "@playbooks/mcp@2.0.0"]
+args = ["-y", "@playbooks/mcp@VERSION"]
 ```
 
 For VS Code project configuration (`.vscode/mcp.json`):
@@ -116,7 +126,7 @@ For VS Code project configuration (`.vscode/mcp.json`):
 ```json
 {
   "servers": {
-    "playbooks": { "type": "stdio", "command": "npx", "args": ["-y", "@playbooks/mcp@2.0.0"] }
+    "playbooks": { "type": "stdio", "command": "npx", "args": ["-y", "@playbooks/mcp@VERSION"] }
   }
 }
 ```
