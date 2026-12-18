@@ -1,7 +1,7 @@
 {
   "name": "@playbooks/cli",
-  "description": "A simple CLI for the Playbooks project.",
-  "homepage": "https://docs.playbooks.xyz",
+  "description": "Manage Playbooks from the terminal or work interactively with an Operator.",
+  "homepage": "https://www.playbooks.ai/docs",
   "version": "2.0.0",
   "license": "MIT",
   "type": "module",

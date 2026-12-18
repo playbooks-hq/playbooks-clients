@@ -1,40 +1,50 @@
-# Playbooks MCP
+# Playbooks MCP server
 
-Use `@playbooks/mcp` as a local stdio server in your agent client. It is an executable integration package, not an application API library; use [`@playbooks/sdk`](../sdk/README.md) in backend code and [`@playbooks/cli`](../cli/README.md) in a terminal.
+Manage Playbooks from Codex, Claude Code, Cursor or VS Code. Ask your assistant to find a Chat, fix the dates in a guide or review a Project. The local MCP server uses the Playbooks CLI for authentication and requests.
 
+[Connect Codex](#connect-codex) · [Try an edit](#update-an-event-guide) · [Permissions](#choose-tools) · [Manual setup](#manual-setup) · [Troubleshooting](#troubleshooting)
 
-Use Playbooks Workspaces, Projects, Templates, and Operators from an MCP client. This local stdio server delegates operations to the Playbooks CLI; the CLI and Server own authentication, permissions, validation, and execution.
+## Connect Codex
 
-## Requirements
+Use Node.js 22.12 or newer and matching CLI and MCP versions. For an unpublished build, use the [local setup instructions](https://github.com/playbooks-hq/playbooks-clients/blob/main/CONTRIBUTING.md#try-a-local-build). The installer uses the registry.
 
-- Node.js 22.12 or newer.
-- A compatible `@playbooks/cli` from the same coordinated Clients release. Startup verifies the required CLI capabilities.
-- A Playbooks browser session saved by the CLI, or a scoped developer API key supplied through the CLI or as `PLAYBOOKS_TOKEN`. Application API keys are not supported.
-
-Authenticate outside the agent conversation:
+Once 2.0.0 is published, run these commands in a terminal. Complete browser sign-in before installing the connection.
 
 ```sh
+npm install --global @playbooks/cli@2.0.0
 playbooks login
 playbooks status
 playbooks mcp install codex
+playbooks doctor
 ```
 
-Complete sign-in in your browser before starting MCP. The installer also accepts `claude`, `cursor`, and `vscode`. Never put credentials in tool arguments or project references.
+For another client, replace `codex` with `claude`, `cursor` or `vscode`. The doctor command checks authentication and local Codex registration. Reconnect your assistant, then try this prompt.
 
-## Configuration
+> Call `playbooks_help` and tell me which Playbooks tools are available. List my Workspaces and wait for me to choose one.
 
-Prefer the CLI installer. For manual configuration replace `VERSION` with the matching published CLI version from `playbooks --version`. After reconnecting, check the running version and available tools with `playbooks_help`. Earlier releases may expose a different catalog.
+You should see the running MCP version, enabled tools and accessible Workspaces. For reusable workflows, add [Playbooks Skills](https://github.com/playbooks-hq/playbooks-skills) to your assistant.
 
-```sh
-npx -y @playbooks/mcp@VERSION
-npx -y @playbooks/mcp@VERSION --toolsets core,operator,discovery,project
-npx -y @playbooks/mcp@VERSION --toolsets all --read-only
-npx -y @playbooks/mcp@VERSION --config /absolute/path/config.json
-```
+**Keep sign-in outside the conversation.** For automation, supply a scoped developer key through `PLAYBOOKS_TOKEN` in the server environment. Keep credentials out of prompts, tool arguments and project files. Application keys cannot authenticate the CLI.
 
-The default config is `~/.config/playbooks/config.json`. Use the same `--config` path when authenticating with the CLI. The config is fixed for an MCP connection; tools cannot change credentials or saved Workspace selection.
+## Update an event guide
 
-Private tools require an explicit `workspace`. Tools targeting an existing Project also require `project`. Saved CLI context is visible through `playbooks_status` but never supplies an implicit mutation target.
+Start with a read. An assistant must pass the Workspace explicitly for private calls, plus the Project for existing Project work. The CLI's saved Workspace does not select a target for MCP.
+
+> In the Events Workspace, find the Workshop guide Chat. Read index.html and show me where October 10–11 appears. Propose changing it to October 16–17. Validate the edit and show me the result before saving.
+
+Check the Workspace, Chat, path and proposed change. If they match, authorize that edit.
+
+> Save the reviewed change against the same revision. Read the file back, check the preview and report the new revision. Leave the Site alone.
+
+For a shared Doc, try a different prompt.
+
+> Find the Workshop schedule Doc in the Workshop planner Project. Show me who can see it and the proposed date change. Wait for approval before saving a checkpoint on that same Artifact.
+
+A checkpoint can reach public viewers immediately. [Review the file and Artifact workflows](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/content.md) for the exact tools and revision checks.
+
+## Choose tools
+
+The default groups cover direct edits, Operator work and discovery. For an inspection-only session, append `--read-only` to the server arguments and reconnect. This removes tools marked as mutating, including local file writes. Server permissions still apply.
 
 | Toolset | Contents | Default |
 | --- | --- | --- |
@@ -47,128 +57,64 @@ Private tools require an explicit `workspace`. Tools targeting an existing Proje
 | `project` | Project configuration, source, checkpoints, administration, scheduled messages | No |
 | `local` | Browser opening, file transfers, source import, export | No |
 
-`--toolsets` replaces the default selection; `all` enables every group. `--read-only` removes tools marked as mutating regardless of group selection, including local file writes. It narrows the MCP tool surface; Server permissions remain authoritative. Restart the MCP connection after changing options.
+`--toolsets` replaces the default selection. To add Project administration, use `--toolsets core,operator,discovery,project`. Use `playbooks_help` to inspect a tool's input schema. Confirm actions only after reviewing the target and impact. The client sends `confirm: true` alongside `data` for an approved action.
 
-`playbooks_help` lists the enabled tools and can show an individual tool's input schema. Lookup accepts host-normalized underscores for hyphens and distinguishes disabled groups from unknown tools and read-only restrictions. Command names map directly to tools: `project message create` becomes `playbooks_project_message_create`.
+- [Operator requests](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/operators.md) can consume credits. Ask the assistant to check the selected run before reporting completion.
+- [Site releases](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/projects-and-sites.md) require separate authorization. Verify the serving release.
+- [Sharing and invitations](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/workspace.md) can change who sees your work.
 
-The `templates` toolset provides listing discovery, owned listing metadata, and lifecycle actions. Open Playbooks to review and publish a source version or remix a listing in Explore. A Workspace template bundles eligible Artifacts, Site editing copies, and Workspace settings into a new private Workspace. A previously adopted Chat's `playbooks_workspace_chat_template_setup` lists safe import options. Use `playbooks_workspace_chat_template_item` to inspect immutable content before `playbooks_workspace_chat_template_import`, which requires package keys, an idempotency key, acknowledgment, and `confirm: true`. Connector and MCP setup remains separate.
+## Manual setup
 
-Owned Template lifecycle tools `playbooks_workspace_template_unpublish`, `playbooks_workspace_template_archive`, `playbooks_workspace_template_restore`, and `playbooks_workspace_template_delete` require `confirm: true` and take an optional empty `data` object. Public discovery accepts `kind: "all"` to include Artifact, Site, and Workspace templates.
+Merge the relevant entry into your existing client configuration. These examples require the 2.0.0 registry package.
 
-## Content and conversation state
+### Claude Code and Cursor
 
-The `workspace` toolset covers Chat Sources and Artifacts and the `project` toolset covers Project Sources and Artifacts. Source tools list, get, preview, download, review copy targets, and copy exact versions into the File system. Copying requires a reviewed destination revision and path. Project copies also require `expectedBranchId` from the target. Use `playbooks_project_source_get` for a supplied Source and `playbooks_project_source` for Git source control.
-
-For existing Docs, Sheets and Custom Artifacts, `core` includes list, get, versions, preview, source and revise. Use `playbooks_workspace_chat_artifact_source` or `playbooks_project_artifact_source` with the owning Workspace, resource and Artifact. Review visibility, public access and grants. A new checkpoint may be visible immediately. Send the complete edited `typedSource`, a stable UUID as `requestId` and the reviewed `versionId`, `sourceRevisionId` and `audienceRevision` as `expectedVersionId`, `expectedSourceRevision` and `expectedAudienceRevision` inside `data` to `playbooks_workspace_chat_artifact_revise` or `playbooks_project_artifact_revise`. Set `confirm: true` outside `data` for the approved save. Verify by reading the source again. On conflict, reload and reconcile. Identical retries must reuse the request ID.
-
-A Custom source can contain `collection`, `view` or both. Keep both parts and any local assets when revising a checkpoint. Only Custom Artifacts qualify for Marketplace publication.
-
-Artifact workflows list and inspect retained versions, export selected versions, prepare from saved content, and update metadata. They also support opening, previewing, downloading, and registration. Byte operations return Base64. Use the SDK or direct CLI for larger files. MCP caps CLI output at 8 MiB, which allows roughly 6 MiB of raw bytes. Preview HTML and viewing information refer to the isolated Artifact host and are returned as data.
-
-Use `playbooks_workspace_messages` with `chat` and `conversation` to load Chat history. Pass the same targets, `meta.readObservedAt`, and the last reviewed message ID to `playbooks_workspace_chat_conversation_read` as `observedAt` and `throughMessageId`. Use zero for empty history. History reads preserve read state. Workspace Inbox receipts use their own tools.
-
-Site deploy, redeploy, and rollback return an accepted release receipt. Inspect its UUID with `playbooks_site_release` to observe progress.
-
-## Resource sharing
-
-`playbooks_shared_resources` lists accepted external Chat, Project, and Artifact grants with `type`, `limit`, and `cursor`. Resource access tools in the `workspace` toolset use an explicit owning `workspace`, `kind`, and `resource`. They list direct members and invitations, change Workspace/private visibility with an exact revision, manage direct Viewer/Editor/Admin grants, and invite, resend, or revoke external invitations. Chat members use User UUIDs; Project grant creation uses a numeric User ID, while updates and revocation use returned collaborator IDs. Mutating tools require `confirm: true`; Server permissions remain authoritative.
-
-## Run Project work
-
-To edit Chat files directly, use `playbooks_workspace_chats` and `playbooks_workspace_chat` to resolve the target. Pass explicit `workspace` and `chat` to `playbooks_content_list` and `playbooks_content_read`. Use the [CLI batch format](../cli/README.md#chat-working-files) in `data` for `playbooks_content_apply`. Validate with `data.dryRun: true`. To save, omit dryRun and pass `confirm: true` after review. Read back the new revision and use `playbooks_content_preview` for supported previews. A local ZIP download requires `local` and cannot run in read-only mode.
-
-Use `playbooks_workspace_list` to find an authorized Workspace, then call `playbooks_projects` with `{ "workspace": "WORKSPACE_UUID" }`.
-
-To submit Operator work, call `playbooks_project_message_create`:
-
-```json
-{
-  "workspace": "WORKSPACE_UUID",
-  "project": "PROJECT_UUID",
-  "conversation": "CONVERSATION_UUID",
-  "data": { "text": "Review authentication", "mode": "plan", "idempotencyKey": "UNIQUE_REQUEST_KEY" },
-  "confirm": true
-}
-```
-
-Acceptance may mean queued work, clarification, a comment, or a run. Inspect the returned message and use `playbooks_project_runs` and `playbooks_project_run` to observe an explicitly selected attempt. Waiting is not completion. Message deletion cancels queued work and retains history; it does not cancel an active run.
-
-For a Site release inspect `playbooks_site_release-options` and `playbooks_site_preflight`. After authorization use `playbooks_site_deploy` from the `sites` group for that exact destination and revision. Follow the returned release with `playbooks_site_release` and verify the serving release. Deployment and Operator execution can incur usage charges.
-
-Tools use structured `data` objects, delivered to the CLI through stdin. Fields such as revisions, idempotency keys, permissions, and budgets retain their CLI/Server meaning. A `confirm` field defaults to false and maps to the CLI's `--yes`; the calling client remains responsible for obtaining user authorization.
-
-Results preserve `{ data, meta? }` and inline relations, with both JSON text and structured content. Errors use `{ error: { status, title, description, source?, debug? } }`. List tools expose only their supported pagination: zero-based `page`/`pageSize` (default 0/20, maximum size 100), message, log, and search `cursor`/`pageSize`. Preserve the returned cursor rather than deriving one from record counts.
-
-Calls are bounded to 120 seconds and 8 MiB of output. Narrow queries or use `select` for large results. Canceling an MCP request stops the local CLI process, not accepted remote work. Inspect state before retrying uncertain mutations; reuse the same idempotency key and identical input where supported. Streaming, automatic polling, login/logout, and arbitrary CLI execution are not exposed.
-
-## Manual Client Setup
-
-For Claude (`~/.claude.json`) and Cursor (`~/.cursor/mcp.json`), merge this entry into `mcpServers`:
+Use `~/.claude.json` or `~/.cursor/mcp.json`.
 
 ```json
 {
   "mcpServers": {
-    "playbooks": { "command": "npx", "args": ["-y", "@playbooks/mcp@VERSION"] }
+    "playbooks": { "command": "npx", "args": ["-y", "@playbooks/mcp@2.0.0"] }
   }
 }
 ```
 
-For Codex (`~/.codex/config.toml`):
+### Codex
+
+Use `~/.codex/config.toml`.
 
 ```toml
 [mcp_servers.playbooks]
 command = "npx"
-args = ["-y", "@playbooks/mcp@VERSION"]
+args = ["-y", "@playbooks/mcp@2.0.0"]
 ```
 
-For VS Code project configuration (`.vscode/mcp.json`):
+### VS Code
+
+The installer uses `~/.vscode/mcp.json`. For project configuration, merge this entry into `.vscode/mcp.json`.
 
 ```json
 {
   "servers": {
-    "playbooks": { "type": "stdio", "command": "npx", "args": ["-y", "@playbooks/mcp@VERSION"] }
+    "playbooks": { "type": "stdio", "command": "npx", "args": ["-y", "@playbooks/mcp@2.0.0"] }
   }
 }
 ```
 
 Append server options to `args` as separate entries. On Windows, use the CLI installer, which configures `cmd /c npx`. Do not replace unrelated client settings.
 
-## Development And Release
+The default CLI config is `~/.config/playbooks/config.json`. For a custom location, pass `--config` and the same absolute path used at login as separate arguments. Reconnect after changing options.
 
-```sh
-pnpm install --frozen-lockfile # from the repository root
-pnpm lint
-pnpm typecheck
-```
+## Troubleshooting
 
-Point a development MCP client at `node /absolute/path/playbooks-clients/packages/mcp/dist/index.cjs` after explicitly building the package. The adapter resolves the installed CLI package's declared executable; it does not fall back to a global CLI. No sibling checkout is read at runtime.
+| Symptom | Next step |
+| --- | --- |
+| No Playbooks tools | Run `playbooks status`, check versions and reconnect the editor. |
+| One tool is missing | Check `playbooks_help` for disabled groups or read-only restrictions. |
+| Access denied | Verify the owning Workspace, resource ID and developer key permissions. |
+| Timeout or excessive output | Calls have a 120-second and 8 MiB limit. Narrow the query, select fields or use the CLI for large files. |
+| Interrupted save or run | Read current state before retrying. Canceling a local request leaves accepted remote work running. |
 
-All three packages share one version. `workspace:*` dependencies become exact matching versions in packed artifacts. Run `pnpm release:prepare 2.0.0` from the workspace root to validate SDK → CLI → MCP, including initialization and tool discovery from an isolated installation. Runtime startup also verifies that the installed CLI supports every enabled tool. Publication is a separate operation; see the workspace release instructions.
+MCP returns JSON text and structured results. Use the CLI for streaming, browser sign-in and interactive sessions.
 
-Platform test authoring belongs to `playbooks-auto` under separate scope. Live mutations and external-provider checks require an authorized environment. Static checks do not establish live execution acceptance.
-
-Development and shared release preparation are documented in the [workspace README](../../README.md).
-
-## Execution model
-
-Tool calls flow through **MCP → CLI → SDK → Server**. MCP declares tool schemas, explicit Workspace and resource targets, toolset filtering, confirmations, and cancellation behavior. The CLI uses resource-oriented SDK methods underneath. Use `playbooks_help` to inspect the current schema for any enabled tool.
-
-Authenticate through the CLI or `PLAYBOOKS_TOKEN`, never through tool arguments. A mutation may start remote work before observation ends. Inspect its returned identifiers and status; a canceled tool call does not imply that accepted work was canceled. A read-only toolset limits exposed tools but does not replace Server authorization.
-
-## Chat scheduled messages
-
-The `workspace` toolset provides `playbooks_workspace_chat-schedules`, `playbooks_workspace_chat-schedule`, and its `preview`, `create`, and `update` operations. Create each schedule with one self-contained instruction, explicit references and attachments, and timing. `originConversationId` is optional provenance; each occurrence starts a fresh Chat conversation under current authority. Creation does not run work. Inspect the revision before changing it; reuse the same run idempotency key after an uncertain response. Read occurrence history for its exact conversation, completion, and resolved model.
-
-## Workspace Inbox
-
-The `workspace` toolset includes `playbooks_workspace_inbox`, `playbooks_workspace_inbox_count`, `playbooks_workspace_inbox_read`, and `playbooks_workspace_inbox_read-all`. All require an explicit Workspace. List/count are available in read-only mode; read mutations are excluded. Listing supports the web Inbox filters and retains counts and source metadata.
-
-Marking a conversation read requires its UUID and `data.throughMessageId`, plus `data.branchId` for Project conversations. `read-all` requires `confirm: true` and applies across all accessible Workspace conversations, not the current filters. These tools acknowledge receipts without approving requests or executing work.
-
-## Managed Agent conversations and Project Tests
-
-Use `playbooks_project_agent_conversation_list` with the owning `project` or `playbooks_site_agent_conversation_list` with the owning `site`. Supply the exact managed `agent` and authorized `workspace` for either tool.
-
-Project tools that support Test execution accept a `targetTest` UUID with the parent `project` and authorized `workspace`. They stay in the selected Test environment. Tools for unsupported capabilities return server errors.
-
-The `operator` toolset includes run control/cancel/replace, conversation create/fork, and structured message responses. The `project` toolset includes Test inventory, operation inspection, create/action, and child usage/budget tools. Test management takes parent `project` plus `test`; it does not accept an execution target. Preserve request/idempotency keys on retries and provide current revisions and explicit confirmation where required. Read-only mode excludes all mutation tools. Tool results preserve server admission reasons, operation references and evidence; acceptance is not execution completion.
+[MCP docs](https://www.playbooks.ai/docs/mcp/overview) · [CLI guide](https://github.com/playbooks-hq/playbooks-clients/blob/main/packages/cli/README.md) · [Support](mailto:support@playbooks.ai)
