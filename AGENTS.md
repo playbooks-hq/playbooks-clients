@@ -6,6 +6,6 @@ This repository owns `packages/sdk`, `packages/sdk-python`, `packages/cli`, and 
 
 Use pnpm from the root. Run `pnpm lint` and `pnpm typecheck` for changes. Build only when requested or when performing the explicitly requested release preparation. `pnpm release:prepare` builds and verifies artifacts without publishing. Packages share one version.
 
-Platform journeys remain in `../playbooks-auto/apps/test`. This repository additionally owns the explicitly authorized SDK/CLI/MCP local integration suite in root `tests/`. Keep it focused on public client contracts and the dedicated Clients Workspace; do not expand it into platform journeys. Creating or changing tests, fixtures, snapshots, benchmarks, or CI requires explicit user scope. Ordinary implementation does not authorize test authoring.
+Platform journeys remain in `../playbooks-auto/apps/tests`. This repository additionally owns the explicitly authorized SDK/CLI/MCP local integration suite in root `tests/`. Keep it focused on public client contracts and the dedicated Clients Workspace; do not expand it into platform journeys. Creating or changing tests, fixtures, snapshots, benchmarks, or CI requires explicit user scope. Ordinary implementation does not authorize test authoring.
 
 Only mutate this repository unless the user explicitly authorizes another project. Keep plans, progress, and handoffs in conversation, not repository files. Never use documentation folders as scratch space.
