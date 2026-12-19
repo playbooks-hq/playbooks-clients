@@ -1,13 +1,28 @@
 import { CliError } from 'src/services/cli-client';
-import { integerOption, textOption } from 'src/utils/cli-input';
+import { identifier, integerOption, textOption } from 'src/utils/cli-input';
 
 export const messageParams = (options: any) => ({
 	...(options.cursor !== undefined ? { cursor: textOption(options.cursor, 'cursor') } : {}),
 	...(options['page-size'] !== undefined ? { pageSize: integerOption(options['page-size'], 'page-size', 1, 100) } : {}),
 });
 
-export const validateMessage = (data: any, update = false) => {
-	if ((!update || 'text' in data) && (typeof data.text !== 'string' || !data.text.trim()))
+export const validateMessage = (data: any, update = false, allowCommand = false) => {
+	const command = allowCommand && !update && data.command !== undefined;
+	if (command) {
+		if (
+			!data.command ||
+			typeof data.command !== 'object' ||
+			Array.isArray(data.command) ||
+			Object.keys(data.command).some(key => !['uuid', 'revision'].includes(key))
+		)
+			throw new CliError(422, 'Command must contain uuid and revision.');
+		identifier(data.command.uuid);
+		textOption(data.command.revision, 'revision');
+		if (data.deliveryMode === 'steer') throw new CliError(422, 'Command delivery must be queue.');
+	} else if ('reasoningEffort' in data || 'designSelection' in data) {
+		throw new CliError(422, 'Command overrides require a Command.');
+	}
+	if (((!update && !command) || 'text' in data) && (typeof data.text !== 'string' || (!command && !data.text.trim())))
 		throw new CliError(422, 'Message text must be a nonempty string.');
 	if (update && !Object.keys(data).length) throw new CliError(422, 'Provide at least one message property.');
 	for (const field of ['mode', 'queuedMode'])

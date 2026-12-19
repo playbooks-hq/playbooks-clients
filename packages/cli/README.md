@@ -116,6 +116,30 @@ playbooks project run stream --workspace W --project P --run RUN_ID
 
 A receipt can mean the message queued or needs clarification. [Check the run](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/operators.md) before reporting success. If interrupted, inspect history first. Reuse the same request ID only for an identical retry.
 
+## Save and reuse a Chat Command
+
+A Workspace Command stores reusable instructions and optional configuration for one Chat submission. Inspect the saved definition to obtain its UUID and revision.
+
+```sh
+playbooks workspace commands --workspace W --json
+playbooks workspace command --workspace W --command K --json
+playbooks workspace message create --workspace W --chat C --conversation V --data '{"command":{"uuid":"K","revision":"R"},"text":"Review the workshop guide","idempotencyKey":"REQUEST_UUID"}' --yes --json
+```
+
+Replace `K` and `R` with the saved Command UUID and revision. A new submission requires a current active revision. Use a fresh idempotency key for each new request.
+
+Create a Command with `workspace command create --data - --yes`. Update or duplicate it with `workspace command update` or `workspace command duplicate`, passing its UUID in `--command` and the expected revision in the JSON data. Archive, restore and delete an archived Command using their respective operations with `--command K --revision R --yes`.
+
+Export a portable definition and prepare an import request for another Workspace. These examples use `jq` to wrap the definition.
+
+```sh
+playbooks workspace command export --workspace W --command K --output command.json
+jq '{definition: .}' command.json | playbooks workspace command validate --workspace DESTINATION --data - --json
+jq '{definition: .}' command.json | playbooks workspace command import --workspace DESTINATION --data - --yes --json
+```
+
+If the validation reports required bindings, add a `bindings` object to the request with each reference key mapped to the corresponding authorized destination resource ID. Validate and review the resulting request before importing it. Export creates a new file and fails if the path already exists.
+
 ## Automate commands
 
 - Supply `PLAYBOOKS_TOKEN` from a secret manager or pipe a developer key to `playbooks login --token-stdin` to store it. Application keys cannot authenticate the CLI.

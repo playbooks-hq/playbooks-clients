@@ -8,7 +8,19 @@ import { validateMessage } from 'src/utils/message-input';
 import { sdkEnvelope } from 'src/utils/sdk-output';
 export const createMessage = async (options: any) => {
 	const data = validateMessage(
-		await input(options, ['text', 'mode', 'modelId', 'deliveryMode', 'replyToMessageId', 'idempotencyKey']),
+		await input(options, [
+			'text',
+			'mode',
+			'modelId',
+			'deliveryMode',
+			'replyToMessageId',
+			'idempotencyKey',
+			'command',
+			'reasoningEffort',
+			'designSelection',
+		]),
+		false,
+		true,
 	);
 	const context = await workspaceConversationContext(options);
 	await confirm(

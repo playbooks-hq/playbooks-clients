@@ -57,7 +57,11 @@ export class MCP {
     }
   >();
   private sequence = 0;
-  constructor(config: string, extra: string[] = ["--toolsets", "all"]) {
+  constructor(
+    config: string,
+    extra: string[] = ["--toolsets", "all"],
+    environment: NodeJS.ProcessEnv = childEnvironment(config),
+  ) {
     this.child = spawn(
       process.execPath,
       [
@@ -66,7 +70,7 @@ export class MCP {
         config,
         ...extra,
       ],
-      { env: childEnvironment(config), stdio: "pipe" },
+      { env: environment, stdio: "pipe" },
     );
     this.child.stderr.resume();
     const lines = createInterface({ input: this.child.stdout });

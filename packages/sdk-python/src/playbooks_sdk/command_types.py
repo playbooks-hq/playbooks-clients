@@ -57,3 +57,48 @@ class CommandMessageCreate(TypedDict):
     replyToMessageId: NotRequired[int]
     maxCredits: NotRequired[int | None]
     idempotencyKey: NotRequired[str]
+
+
+class CommandDefinitionReference(TypedDict):
+    key: str
+    name: str
+
+
+class CommandDefinitionConfiguration(TypedDict, total=False):
+    model: CommandDefinitionReference
+    reasoningEffort: Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+    design: CommandDefinitionReference
+    skills: list[CommandDefinitionReference]
+    files: list[CommandDefinitionReference]
+    connectors: list[CommandDefinitionReference]
+    mcps: list[CommandDefinitionReference]
+
+
+class CommandDefinition(TypedDict):
+    schemaVersion: Literal[1]
+    kind: Literal["command"]
+    name: str
+    slug: str
+    description: str
+    instructions: str
+    configuration: NotRequired[CommandDefinitionConfiguration]
+
+
+class CommandDefinitionInput(TypedDict):
+    definition: CommandDefinition
+    bindings: NotRequired[dict[str, str | int]]
+
+
+class CommandDefinitionIssue(TypedDict):
+    path: str
+    message: str
+
+
+class CommandDefinitionRequirement(CommandDefinitionReference):
+    type: Literal["model", "design", "skill", "file", "connector", "mcp"]
+
+
+class CommandDefinitionValidation(TypedDict):
+    valid: bool
+    issues: list[CommandDefinitionIssue]
+    requirements: list[CommandDefinitionRequirement]

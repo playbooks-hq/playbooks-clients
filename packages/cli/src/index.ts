@@ -1053,6 +1053,97 @@ cli
 	.action(run(workspace.listWorkspaceDesigns));
 
 cli
+	.command('workspace commands')
+	.describe('List Workspace Commands.')
+	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
+	.option('--query', 'Search Commands.')
+	.option('--archived', 'List archived Commands.', false)
+	.action(run(workspace.listWorkspaceCommands));
+
+cli
+	.command('workspace command')
+	.describe('Read a Workspace Command.')
+	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
+	.option('--command', 'Command UUID.')
+	.action(run(options => workspace.workspaceCommands(options, 'get')));
+
+cli
+	.command('workspace command create')
+	.describe('Create a Workspace Command.')
+	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
+	.option('--data', 'JSON object or - for stdin.')
+	.option('--yes', 'Confirm this operation.', false)
+	.action(run(options => workspace.workspaceCommands(options, 'create')));
+
+cli
+	.command('workspace command update')
+	.describe('Update a Command at a revision.')
+	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
+	.option('--command', 'Command UUID.')
+	.option('--data', 'JSON object or - for stdin.')
+	.option('--yes', 'Confirm this operation.', false)
+	.action(run(options => workspace.workspaceCommands(options, 'update')));
+
+cli
+	.command('workspace command duplicate')
+	.describe('Duplicate a Command at a revision.')
+	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
+	.option('--command', 'Command UUID.')
+	.option('--data', 'JSON object or - for stdin.')
+	.option('--yes', 'Confirm this operation.', false)
+	.action(run(options => workspace.workspaceCommands(options, 'duplicate')));
+
+cli
+	.command('workspace command archive')
+	.describe('Archive a Command.')
+	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
+	.option('--command', 'Command UUID.')
+	.option('--revision', 'Expected Command revision.')
+	.option('--yes', 'Confirm this operation.', false)
+	.action(run(options => workspace.workspaceCommands(options, 'archive')));
+
+cli
+	.command('workspace command restore')
+	.describe('Restore an archived Command.')
+	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
+	.option('--command', 'Command UUID.')
+	.option('--revision', 'Expected Command revision.')
+	.option('--yes', 'Confirm this operation.', false)
+	.action(run(options => workspace.workspaceCommands(options, 'restore')));
+
+cli
+	.command('workspace command delete')
+	.describe('Delete an archived Command.')
+	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
+	.option('--command', 'Command UUID.')
+	.option('--revision', 'Expected Command revision.')
+	.option('--yes', 'Confirm this operation.', false)
+	.action(run(options => workspace.workspaceCommands(options, 'delete')));
+
+cli
+	.command('workspace command validate')
+	.describe('Validate a portable Command definition and bindings.')
+	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
+	.option('--data', 'JSON object or - for stdin.')
+	.action(run(options => workspace.workspaceCommands(options, 'validate')));
+
+cli
+	.command('workspace command import')
+	.describe('Import a portable Command definition with explicit bindings.')
+	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
+	.option('--data', 'JSON object or - for stdin.')
+	.option('--yes', 'Confirm this operation.', false)
+	.action(run(options => workspace.workspaceCommands(options, 'import')));
+
+cli
+	.command('workspace command export')
+	.describe('Export a portable Command definition.')
+	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
+	.option('--command', 'Command UUID.')
+	.option('--output', 'Write definition to a new file; defaults to terminal output.')
+	.action(run(options => workspace.workspaceCommands(options, 'export')));
+
+cli
 	.command('workspace skills')
 	.describe('List available workspace skills.')
 	.option('--query', 'Search text.')

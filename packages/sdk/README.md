@@ -44,6 +44,33 @@ for (const chat of chats) console.log(chat.name, chat.uuid);
 
 Each Workspace keeps its own scope. If your key allows access to a specific resource only, use `client.workspaces.reference(id)` to address it without fetching Workspace details. To select another API endpoint, pass `baseUrl` alongside `apiKey`. Remote endpoints require HTTPS.
 
+## Import and export Commands
+
+Workspace managers can validate, import and export portable Command definitions. Bind each reference explicitly to a resource in the destination Workspace. Model bindings use numeric IDs; other bindings use resource IDs. Validation reports issues and required references without saving.
+
+```ts
+import type { CommandDefinitionInput } from '@playbooks/sdk';
+
+const input: CommandDefinitionInput = {
+  definition: {
+    schemaVersion: 1,
+    kind: 'command',
+    name: 'Review a launch brief',
+    slug: 'review-launch-brief',
+    description: 'Check a launch brief for gaps.',
+    instructions: 'Review the launch brief and identify missing decisions.',
+  },
+};
+const review = await workspace.commands.validate(input);
+if (review.valid) {
+  const saved = await workspace.commands.importDefinition(input);
+  const exported = await workspace.commands.exportDefinition(saved.uuid);
+  console.log(exported);
+}
+```
+
+For definitions with references, add `bindings` keyed by the reference keys in `configuration`. Export contains the reusable definition and reference requirements. Review the contents and choose new bindings before importing into another Workspace. Import creates a new Command and rejects conflicting slash names.
+
 ## Find or create a Project
 
 List Projects before creating one. Numbered pages start at zero. Check `meta?.hasMore` before requesting another page. For cursor-based lists, pass back `meta.nextCursor` unchanged.

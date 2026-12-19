@@ -49,11 +49,11 @@ The default groups cover direct edits, Operator work and discovery. For an inspe
 | Toolset | Contents | Default |
 | --- | --- | --- |
 | `core` | Identity, grants, Chat discovery and creation, working files, Projects, Artifact inspection and edits, Site inspection and preflight | Yes |
-| `operator` | Chat and Project conversations, messages and run inspection | Yes |
+| `operator` | Chat and Project conversations, messages, Command discovery and run inspection | Yes |
 | `discovery` | Public Templates, categories, collections, creators | Yes |
 | `sites` | Site administration, deployment, recovery, logs and analytics | No |
 | `templates` | Workspace-owned listings and lifecycle | No |
-| `workspace` | Workspace administration, resource visibility and sharing, configuration, financial observations, Chat conversations and Workers | No |
+| `workspace` | Workspace administration, resource visibility and sharing, configuration, Command management, financial observations, Chat conversations and Workers | No |
 | `project` | Project configuration, source, checkpoints, administration, scheduled messages | No |
 | `local` | Browser opening, file transfers, source import, export | No |
 
@@ -62,6 +62,14 @@ The default groups cover direct edits, Operator work and discovery. For an inspe
 - [Operator requests](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/operators.md) can consume credits. Ask the assistant to check the selected run before reporting completion.
 - [Site releases](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/projects-and-sites.md) require separate authorization. Verify the serving release.
 - [Sharing and invitations](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/workspace.md) can change who sees your work.
+
+## Reusable Chat Commands
+
+Use `playbooks_workspace_commands` to discover Command UUIDs and revisions within a Workspace. Supply `data.command` as `{ "uuid": "<command UUID>", "revision": "<active revision UUID>" }` to `playbooks_workspace_message_create` for one ordinary Chat message. Review the objective and the selected revision before confirming submission. The Command applies only to that message.
+
+Enable the `workspace` toolset to create, edit, duplicate, archive, restore, delete, validate, import and export Commands. Inspect the saved Command before changes. For updates and duplication pass the reviewed revision in `data.revision`, and for archive, restore and deletion pass `revision` alongside the Command UUID. Confirm approved library mutations with `confirm: true`.
+
+Use `playbooks_workspace_command_export` to retrieve the portable version 1 definition. Pass the definition and explicit destination Workspace bindings to `playbooks_workspace_command_validate`, then review the result before calling `playbooks_workspace_command_import`. These tools exchange JSON directly; for local files, use the CLI.
 
 ## Manual setup
 

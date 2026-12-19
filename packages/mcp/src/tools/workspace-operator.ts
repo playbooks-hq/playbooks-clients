@@ -127,7 +127,7 @@ export const workspaceOperatorTools: ToolDefinition[] = [
 	{
 		command: 'workspace message create',
 		description:
-			'Submit a message; may start or steer execution and incur usage. Acceptance is not completion; inspect returned messages and explicitly selected runs.',
+			'Submit a message; may start or steer execution and incur usage. For one Chat request, pass command with its UUID and exact active revision. Inspect returned messages and explicitly selected runs to verify completion.',
 		toolset: 'operator',
 		alsoIn: 'workspace',
 		readOnly: false,
@@ -155,7 +155,17 @@ export const workspaceOperatorTools: ToolDefinition[] = [
 				kind: 'boolean',
 			},
 		},
-		dataFields: ['text', 'mode', 'modelId', 'deliveryMode', 'replyToMessageId', 'idempotencyKey'],
+		dataFields: [
+			'text',
+			'mode',
+			'modelId',
+			'deliveryMode',
+			'replyToMessageId',
+			'idempotencyKey',
+			'command',
+			'reasoningEffort',
+			'designSelection',
+		],
 		dataOptional: false,
 	},
 	{

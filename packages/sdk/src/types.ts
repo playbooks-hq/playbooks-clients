@@ -179,6 +179,36 @@ export interface CommandCreate extends Partial<CommandConfiguration> {
 	description: string;
 	instructions: string;
 }
+export interface CommandDefinitionReference {
+	key: string;
+	name: string;
+}
+export interface CommandDefinition {
+	schemaVersion: 1;
+	kind: 'command';
+	name: string;
+	slug: string;
+	description: string;
+	instructions: string;
+	configuration?: {
+		model?: CommandDefinitionReference;
+		reasoningEffort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+		design?: CommandDefinitionReference;
+		skills?: CommandDefinitionReference[];
+		files?: CommandDefinitionReference[];
+		connectors?: CommandDefinitionReference[];
+		mcps?: CommandDefinitionReference[];
+	};
+}
+export interface CommandDefinitionInput {
+	definition: CommandDefinition;
+	bindings?: Record<string, string | number>;
+}
+export interface CommandDefinitionValidation {
+	valid: boolean;
+	issues: { path: string; message: string }[];
+	requirements: (CommandDefinitionReference & { type: 'model' | 'design' | 'skill' | 'file' | 'connector' | 'mcp' })[];
+}
 export interface CommandData extends CommandReference, CommandConfiguration {
 	name: string;
 	slug: string;

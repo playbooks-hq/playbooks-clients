@@ -17,6 +17,7 @@ import { siteTools } from 'src/tools/sites.js';
 import { templatesTools } from 'src/tools/templates.js';
 import { workingFileTools } from 'src/tools/working-files.js';
 import { workspaceChatsTools } from 'src/tools/workspace-chats.js';
+import { workspaceCommandTools } from 'src/tools/workspace-commands.js';
 import { workspaceConfigurationTools } from 'src/tools/workspace-configuration.js';
 import { workspaceDomainsTools } from 'src/tools/workspace-domains.js';
 import { workspaceFinanceTools } from 'src/tools/workspace-finance.js';
@@ -34,6 +35,7 @@ export const catalog: ToolDefinition[] = (
 		...siteTools,
 		...discoveryTools,
 		...workspaceConfigurationTools,
+		...workspaceCommandTools,
 		...workspaceSchedulesTools,
 		...workspaceChatsTools,
 		...localTools,

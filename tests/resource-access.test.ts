@@ -134,3 +134,126 @@ test("resource sharing scopes requests without Workspace metadata lookup", async
     /numeric User ID/,
   );
 });
+
+test("Command Composer v1 preserves the portable definition and explicit bindings", async (t) => {
+  const requests: unknown[] = [];
+  const definition = {
+    schemaVersion: 1,
+    kind: "command",
+    name: "Review a launch brief",
+    slug: "review-launch-brief",
+    description: "Check a launch brief for missing decisions.",
+    instructions: "Review the attached brief.",
+    configuration: { files: [{ key: "brief", name: "Launch brief" }] },
+  } as const;
+  const payload = {
+    definition: structuredClone(definition) as any,
+    bindings: { brief: "file-one" },
+  };
+  t.mock.method(globalThis, "fetch", async (url: URL, options: RequestInit) => {
+    assert.equal(
+      new Headers(options.headers).get("workspace"),
+      "workspace-one",
+    );
+    requests.push([
+      options.method,
+      url.pathname,
+      options.body ? JSON.parse(String(options.body)) : null,
+    ]);
+    if (url.pathname.endsWith("/validate"))
+      return Response.json({
+        data: { valid: true, issues: [], requirements: [] },
+      });
+    if (url.pathname.endsWith("/import"))
+      return Response.json({
+        data: { uuid: "command-one", revision: "revision-one" },
+      });
+    return Response.json({ data: definition });
+  });
+  const commands = new PlaybooksSDK({
+    baseUrl: "http://localhost:9140",
+    apiKey: "test-key",
+  }).workspaces.reference("workspace-one").commands;
+  assert.equal((await commands.validate(payload)).valid, true);
+  assert.equal((await commands.importDefinition(payload)).uuid, "command-one");
+  assert.deepEqual(await commands.exportDefinition("command-one"), definition);
+  assert.deepEqual(requests, [
+    ["POST", "/commands/validate", payload],
+    ["POST", "/commands/import", payload],
+    ["GET", "/commands/command-one/export", null],
+  ]);
+});
+
+test("Command definition CLI and MCP schemas expose the reviewed operations", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { MCP } = await import("./support/processes.js");
+  const directory = mkdtempSync(join(tmpdir(), "commands-contract-"));
+  const config = join(directory, "cli.json");
+  const environment = {
+    PATH: process.env.PATH,
+    HOME: directory,
+    TMPDIR: directory,
+  };
+  const mcp = new MCP(config, ["--toolsets", "workspace"], environment);
+  try {
+    for (const [operation, flags] of Object.entries({
+      validate: ["--workspace", "--data"],
+      import: ["--workspace", "--data", "--yes"],
+      export: ["--workspace", "--command", "--output"],
+    })) {
+      const help = spawnSync(
+        process.execPath,
+        [
+          "packages/cli/dist/index.cjs",
+          "workspace",
+          "command",
+          operation,
+          "--help",
+        ],
+        { env: environment, encoding: "utf8" },
+      );
+      assert.equal(help.status, 0);
+      for (const flag of flags) assert(help.stdout.includes(flag));
+    }
+    await mcp.initialize();
+    const { tools } = await mcp.request("tools/list");
+    const validate = tools.find(
+      (tool: any) => tool.name === "playbooks_workspace_command_validate",
+    );
+    const imported = tools.find(
+      (tool: any) => tool.name === "playbooks_workspace_command_import",
+    );
+    const exported = tools.find(
+      (tool: any) => tool.name === "playbooks_workspace_command_export",
+    );
+    assert(validate && imported && exported);
+    assert.equal(validate.annotations.readOnlyHint, true);
+    assert.equal(imported.annotations.readOnlyHint, false);
+    assert.equal(exported.annotations.readOnlyHint, true);
+    assert(validate.inputSchema.required.includes("workspace"));
+    assert(validate.inputSchema.required.includes("data"));
+    assert(validate.inputSchema.properties.data.properties.definition);
+    assert(validate.inputSchema.properties.data.properties.bindings);
+    assert(imported.inputSchema.properties.confirm);
+    assert(exported.inputSchema.required.includes("command"));
+  } finally {
+    await mcp.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("Python sync and async clients preserve Command definitions and bindings", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const check = spawnSync(
+    "packages/sdk-python/.venv/bin/python",
+    ["tests/commands_transport.py"],
+    {
+      env: { PATH: process.env.PATH },
+      encoding: "utf8",
+    },
+  );
+  assert.equal(check.status, 0, check.error?.message || check.stderr);
+});

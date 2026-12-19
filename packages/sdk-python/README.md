@@ -51,6 +51,33 @@ If you need a new Project, call `workspace.projects.create({"name": "Workshop pl
 >
 > Use `page_size` for a Python argument. Keep API field names such as `dryRun` and `expectedRevision` in dictionaries. Use `resource.to_dict()` for an independent snapshot.
 
+## Import and export Commands
+
+Workspace managers can validate a portable Command definition before creating a new Command. Each reference requires an explicit destination Workspace resource binding. Model bindings use numeric IDs; other bindings use resource IDs.
+
+```python
+from playbooks_sdk import CommandDefinitionInput
+
+payload: CommandDefinitionInput = {
+    "definition": {
+        "schemaVersion": 1,
+        "kind": "command",
+        "name": "Review a launch brief",
+        "slug": "review-launch-brief",
+        "description": "Check a launch brief for gaps.",
+        "instructions": "Review the launch brief and identify missing decisions.",
+    },
+}
+with PlaybooksSDK(api_key=os.environ["PLAYBOOKS_API_KEY"]) as client:
+    commands = client.workspaces.reference(workspace_id).commands
+    review = commands.validate(payload)
+    if review["valid"]:
+        saved = commands.import_definition(payload)
+        print(commands.export_definition(saved["uuid"]))
+```
+
+Validation reports issues and required references without saving. Add `bindings` to the payload for definitions with references. Export returns a portable definition. Review it and supply the destination bindings before importing into another Workspace. Import rejects conflicting slash names. The asynchronous SDK exposes the same methods with `await`.
+
 ## Update an event guide
 
 The workshop dates changed from October 10–11 to October 16–17. This example reads a small Chat file, checks that the old date appears once and validates the change without saving it.

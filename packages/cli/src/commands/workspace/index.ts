@@ -85,3 +85,5 @@ export { listInbox } from 'src/commands/workspace/inbox/list';
 export { countInbox } from 'src/commands/workspace/inbox/count';
 export { markInboxRead } from 'src/commands/workspace/inbox/read';
 export { markAllInboxRead } from 'src/commands/workspace/inbox/read-all';
+
+export { listWorkspaceCommands, workspaceCommands } from 'src/commands/workspace/commands';

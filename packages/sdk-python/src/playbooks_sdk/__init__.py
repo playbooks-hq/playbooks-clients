@@ -4,6 +4,13 @@ from playbooks_sdk.asynchronous.sites import Site as AsyncSite
 from playbooks_sdk.asynchronous.workspace import Workspace as AsyncWorkspace
 from playbooks_sdk.command_types import (
     CommandCreate,
+    CommandDefinition,
+    CommandDefinitionConfiguration,
+    CommandDefinitionInput,
+    CommandDefinitionIssue,
+    CommandDefinitionReference,
+    CommandDefinitionRequirement,
+    CommandDefinitionValidation,
     CommandDuplicate,
     CommandMessageCreate,
     CommandReference,
@@ -28,6 +35,13 @@ from playbooks_sdk.sync.workspace import Workspace
 
 __all__ = [
     "CommandCreate",
+    "CommandDefinition",
+    "CommandDefinitionConfiguration",
+    "CommandDefinitionInput",
+    "CommandDefinitionIssue",
+    "CommandDefinitionReference",
+    "CommandDefinitionRequirement",
+    "CommandDefinitionValidation",
     "CommandDuplicate",
     "CommandMessageCreate",
     "CommandReference",

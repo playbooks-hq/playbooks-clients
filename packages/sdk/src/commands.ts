@@ -1,6 +1,15 @@
 import { action, get, identifier, listing } from 'src/resource.js';
 import type { Transport } from 'src/transport.js';
-import type { CommandCreate, CommandData, CommandDuplicate, CommandListOptions, CommandUpdate } from 'src/types.js';
+import type {
+	CommandCreate,
+	CommandData,
+	CommandDefinition,
+	CommandDefinitionInput,
+	CommandDefinitionValidation,
+	CommandDuplicate,
+	CommandListOptions,
+	CommandUpdate,
+} from 'src/types.js';
 
 export class Commands {
 	#transport: Transport;
@@ -15,6 +24,15 @@ export class Commands {
 	}
 	create(input: CommandCreate) {
 		return action<CommandData>(this.#transport, '/commands', 'POST', input);
+	}
+	validate(input: CommandDefinitionInput) {
+		return action<CommandDefinitionValidation>(this.#transport, '/commands/validate', 'POST', input);
+	}
+	importDefinition(input: CommandDefinitionInput) {
+		return action<CommandData>(this.#transport, '/commands/import', 'POST', input);
+	}
+	async exportDefinition(id: string): Promise<CommandDefinition> {
+		return (await this.#transport.request(`/commands/${identifier(id)}/export`, 'GET')).data;
 	}
 	update(id: string, input: CommandUpdate) {
 		return action<CommandData>(this.#transport, `/commands/${identifier(id)}`, 'PUT', input);
