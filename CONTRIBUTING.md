@@ -16,6 +16,8 @@ node packages/mcp/dist/index.cjs --help
 
 Turbo builds dependencies first. Type checks build dependency declarations when necessary. The first install can warn about the CLI binary before its first build. Package-specific watch builds use `pnpm --filter @playbooks/cli start` or `pnpm --filter @playbooks/mcp start`. Rebuild the SDK after changing it.
 
+Use `pnpm check` for type checks, lint and formatting without rebuilding. It requires current SDK and CLI declarations in `dist` (also used by the integration test sources). Run `pnpm build` explicitly when those declarations are missing or stale and `pnpm python:setup` if the Python development environment is missing.
+
 See the [client guides](README.md#choose-a-client) for usage examples.
 
 ## Repository helpers
@@ -24,10 +26,10 @@ Use these from the repository root. `npm run <script>` also works, with pnpm own
 
 | Command | Behavior |
 | --- | --- |
-| `npm run commit -- "Message"` | Stages all changes, commits, and pushes the current branch to its configured upstream. Requires an attached branch and upstream. The existing pre-commit hook runs lint. |
+| `npm run commit -- "Message"` | Stages all changes, commits, and pushes the current branch to its configured upstream. Requires an attached branch and upstream. The pre-commit hook checks staged source. |
 | `pnpm lint:fix` | Runs lint fixes across TypeScript and Python package sources. |
 | `pnpm format` / `pnpm format:fix` | Checks or applies source formatting across all four packages. |
-| `pnpm clean` | Runs lint fixes, matching the code-cleanup convention in other Playbooks repositories. |
+| `pnpm clean` | Removes local Turbo and Python analysis caches. |
 | `pnpm release:prepare [version]` | Prepares npm and Python release artifacts without publishing. |
 
 The commit helper stops on failure and stays on the current branch. Use the release procedure below for package publication.

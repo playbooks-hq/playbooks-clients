@@ -1,1 +1,1 @@
-pnpm lint
+node scripts/check-staged.mjs
