@@ -61,8 +61,8 @@ const input: CommandDefinitionInput = {
     instructions: 'Review the launch brief and identify missing decisions.',
   },
 };
-const review = await workspace.commands.validate(input);
-if (review.valid) {
+const validation = await workspace.commands.validate(input);
+if (validation.valid) {
   const saved = await workspace.commands.importDefinition(input);
   const exported = await workspace.commands.exportDefinition(saved.uuid);
   console.log(exported);
@@ -182,4 +182,4 @@ The SDK retries selected transient read failures up to twice. It never automatic
 
 ## Resources and support
 
-[SDK docs](https://www.playbooks.ai/docs/sdks/overview) · [API reference](https://www.playbooks.ai/reference) · [Workspace and sharing](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/workspace.md) · [Python SDK](https://github.com/playbooks-hq/playbooks-clients/blob/main/packages/sdk-python/README.md) · [Support](mailto:support@playbooks.ai)
+[Playbooks Docs](https://www.playbooks.ai/docs) · [SDK overview (Markdown)](https://www.playbooks.ai/docs/sdks/overview.md) · [API reference](https://www.playbooks.ai/reference) · [Workspace and sharing](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/workspace.md) · [Python SDK](https://github.com/playbooks-hq/playbooks-clients/blob/main/packages/sdk-python/README.md) · [Support](mailto:support@playbooks.ai)

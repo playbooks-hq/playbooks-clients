@@ -125,4 +125,4 @@ The default CLI config is `~/.config/playbooks/config.json`. For a custom locati
 
 MCP returns JSON text and structured results. Use the CLI for streaming, browser sign-in and interactive sessions.
 
-[MCP docs](https://www.playbooks.ai/docs/mcp/overview) · [CLI guide](https://github.com/playbooks-hq/playbooks-clients/blob/main/packages/cli/README.md) · [Support](mailto:support@playbooks.ai)
+[Playbooks Docs](https://www.playbooks.ai/docs) · [MCP overview (Markdown)](https://www.playbooks.ai/docs/mcp/overview.md) · [CLI guide](https://github.com/playbooks-hq/playbooks-clients/blob/main/packages/cli/README.md) · [Support](mailto:support@playbooks.ai)

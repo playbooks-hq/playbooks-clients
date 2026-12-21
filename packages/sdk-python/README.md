@@ -190,4 +190,4 @@ The SDK retries selected transient read failures up to twice. It never automatic
 
 ## Resources and support
 
-[SDK docs](https://www.playbooks.ai/docs/sdks/overview) · [API reference](https://www.playbooks.ai/reference) · [Workspace and sharing](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/workspace.md) · [TypeScript SDK](https://github.com/playbooks-hq/playbooks-clients/blob/main/packages/sdk/README.md) · [Support](mailto:support@playbooks.ai)
+[Playbooks Docs](https://www.playbooks.ai/docs) · [SDK overview (Markdown)](https://www.playbooks.ai/docs/sdks/overview.md) · [API reference](https://www.playbooks.ai/reference) · [Workspace and sharing](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/workspace.md) · [TypeScript SDK](https://github.com/playbooks-hq/playbooks-clients/blob/main/packages/sdk/README.md) · [Support](mailto:support@playbooks.ai)
