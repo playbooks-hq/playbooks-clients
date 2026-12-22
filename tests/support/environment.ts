@@ -13,7 +13,7 @@ import {
 import { dirname, resolve } from "node:path";
 import { parseEnv } from "node:util";
 
-export const root = process.cwd();
+export const root = resolve(import.meta.dirname, "../..");
 export const store = resolve(root, ".runs");
 export const identityFile = resolve(store, "identity.json");
 export type Json = Record<string, any>;
@@ -44,6 +44,7 @@ export function configuration() {
   return {
     origin,
     serverRoot: resolve(
+      root,
       process.env.CLIENTS_TEST_SERVER_ROOT || "../playbooks-server",
     ),
   };

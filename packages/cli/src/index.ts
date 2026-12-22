@@ -2282,28 +2282,7 @@ cli
 cli
 	.command('completion print <shell>')
 	.describe('Print completion for bash or zsh.')
-	.action(shell =>
-		completion.printCompletion(shell, [
-			'chat',
-			'resume',
-			'ask',
-			'login',
-			'doctor',
-			'content',
-			'status',
-			'logout',
-			'workspace',
-			'projects',
-			'project',
-			'templates',
-			'template',
-			'categories',
-			'collections',
-			'creators',
-			'mcp',
-			'completion',
-		]),
-	);
+	.action(shell => completion.printCompletion(shell, cli, checkpointCommands));
 
 cli
 	.command('project tests')

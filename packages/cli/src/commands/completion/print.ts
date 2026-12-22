@@ -1,43 +1,58 @@
+import type { Sade } from 'sade';
 import { CliError } from 'src/services/cli-client';
 import { reportError } from 'src/utils/cli-output';
 
-export const printCompletion = (shell: string, groups: string[]) => {
-	const words = groups.join(' ');
-	const cases = `
-    "chat"|"resume") candidates="--workspace --chat --project --conversation --branch --mode --model --max-credits";;
-    "ask") candidates="--workspace --chat --project --conversation --branch --mode --model --max-credits --delivery --request-id --yes --json";;
-    "workspace chat artifact"|"project artifact") candidates="source revise versions preview open export update prepare register download";;
-    "content") candidates="list read write apply preview";;
-    "content list") candidates="--workspace --chat --json";;
-    "content read") candidates="--workspace --chat --path --revision --encoding --offset --json";;
-    "content write") candidates="--workspace --chat --path --revision --file --dry-run --yes --json";;
-    "content apply") candidates="--workspace --chat --data --dry-run --yes --json";;
-    "content preview") candidates="--workspace --chat --path --revision --json";;
-    "workspace") candidates="conversation messages message runs run";;
-    "project") candidates="conversation conversations messages message runs run";;
-    "project conversation") candidates="--project --workspace --conversation";;
-    "workspace conversation") candidates="--workspace --conversation";;
-    "project message") candidates="create update delete --message --project --conversation --branch";;
-    "workspace message") candidates="create delete";;
-    "workspace run"|"project run") candidates="stream --run";;
-    "workspace run stream") candidates="--run --workspace --timeout --json";;
-    "project run stream") candidates="--run --project --workspace --timeout --yes --json";;
-    *) candidates="${words}";;
-  `;
+// Sade 1.8 stores registered command paths and option labels here, but omits the tree from its types.
+type CommandTree = Record<string, { options: [string, ...unknown[]][] } | string>;
+
+function completionCases(cli: Sade, checkpointCommands: ReadonlySet<string>) {
+	const { tree } = cli as Sade & { tree: CommandTree };
+	const candidates = new Map<string, Set<string>>();
+	const add = (prefix: string, word: string) => {
+		if (!/^[a-zA-Z0-9_-]+$/.test(word)) return;
+		if (!candidates.has(prefix)) candidates.set(prefix, new Set());
+		candidates.get(prefix)!.add(word);
+	};
+	const globals = tree.__all__;
+	for (const [path, entry] of Object.entries(tree)) {
+		if (path.startsWith('__') || !/^[a-zA-Z0-9_ -]+$/.test(path)) continue;
+		let prefix = '';
+		for (const word of path.split(' ')) {
+			add(prefix, word);
+			prefix = prefix ? prefix + ' ' + word : word;
+		}
+		const command = typeof entry === 'string' ? tree[entry] : entry;
+		if (typeof command === 'string') continue;
+		for (const [label] of [...command.options, ...(typeof globals === 'string' ? [] : globals.options)]) {
+			for (const flag of label.match(/--[a-zA-Z0-9-]+/g) || []) add(path, flag);
+		}
+		if (checkpointCommands.has(path)) add(path, '--version');
+	}
+	return Array.from(candidates, ([prefix, words]) => `    "${prefix}") candidates="${[...words].join(' ')}";;`).join(
+		'\n',
+	);
+}
+
+export const printCompletion = (shell: string, cli: Sade, checkpointCommands: ReadonlySet<string>) => {
+	const cases = completionCases(cli, checkpointCommands);
 	if (shell === 'bash')
 		console.log(`_playbooks_complete() {
-  local candidates prefix
+  local candidates="" prefix
   prefix="${'${COMP_WORDS[*]:1:COMP_CWORD-1}'}"
-  case "$prefix" in ${cases} esac
+  case "$prefix" in
+${cases}
+  esac
   COMPREPLY=($(compgen -W "$candidates" -- "${'${COMP_WORDS[COMP_CWORD]}'}"))
 }
 complete -F _playbooks_complete playbooks`);
 	else if (shell === 'zsh')
 		console.log(`#compdef playbooks
 _playbooks_complete() {
-  local candidates prefix
+  local candidates="" prefix
   prefix="${'${(j: :)words[2,CURRENT-1]}'}"
-  case "$prefix" in ${cases} esac
+  case "$prefix" in
+${cases}
+  esac
   compadd -- ${'${=candidates}'}
 }
 compdef _playbooks_complete playbooks`);
