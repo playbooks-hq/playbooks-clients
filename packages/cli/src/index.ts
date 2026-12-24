@@ -21,6 +21,7 @@ import { resourceAccess, sharedResources } from 'src/commands/resource-access';
 import { ask, terminal } from 'src/commands/terminal';
 import { workerOperation } from 'src/commands/worker';
 import { readChatConversation } from 'src/commands/workspace/chats';
+import { connectorPackages } from 'src/commands/workspace/connectors/packages';
 import { templateLifecycle } from 'src/commands/workspace/templates/lifecycle';
 import { CliError } from 'src/services/cli-client';
 import { run } from 'src/utils/cli-command';
@@ -678,6 +679,17 @@ cli
 	.action(run(creators.listWorkspaces));
 
 // Workspace
+for (const operation of ['sources', 'list', 'preview', 'submit', 'manage', 'execute'] as const) {
+	const command = cli
+		.command('workspace connector-packages ' + operation)
+		.describe('Connector packages · ' + operation)
+		.option('--workspace', 'Workspace identifier.');
+	if (operation === 'sources') command.option('--key', 'Inspect one connector source revision by key.');
+	else if (operation !== 'list') command.option('--data', 'JSON object or - for stdin.');
+	if (operation === 'submit' || operation === 'manage' || operation === 'execute')
+		command.option('--yes', 'Confirm this reviewed change.', false);
+	command.action(run(connectorPackages(operation)));
+}
 cli
 	.command('workspace update')
 	.describe('Update the active workspace profile.')

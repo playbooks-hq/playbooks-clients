@@ -5,6 +5,7 @@ export { Resource, EditableResource } from 'src/resource.js';
 export { Workspace } from 'src/workspace.js';
 export { Project, Projects } from 'src/project.js';
 export type { SandboxConfigInput, SandboxServiceInput } from 'src/project.js';
+export { createSiteRuntime } from 'src/site-runtime.js';
 export { Site, Sites } from 'src/sites.js';
 export type {
 	SiteData,
@@ -60,3 +61,5 @@ export type { ManagedAgentOperationGrant } from 'src/managed-agent-conversations
 export type { SiteAgentConnectionBinding, SiteAgentMcpBinding, SiteAgentSettingsUpdate } from 'src/sites.js';
 
 export { Commands } from 'src/commands.js';
+
+export * from 'src/connector-packages.js';
