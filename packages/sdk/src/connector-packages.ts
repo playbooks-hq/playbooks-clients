@@ -1,5 +1,11 @@
 import type { Transport } from 'src/transport.js';
 export type ConnectorPublisher = { organization: string; domain: string; support: string; publicKey: string };
+export type ConnectorPresentation = {
+	running: string;
+	completed: string;
+	icon: 'plug' | 'calendar' | 'file-lines' | 'database' | 'magnifying-glass' | 'box';
+	group?: { noun: string; verb: 'Read' | 'Checked' | 'Reviewed'; fields: string[] };
+};
 export type ConnectorManifest = {
 	sourceRevision?: string;
 	format: 1;
@@ -13,6 +19,9 @@ export type ConnectorManifest = {
 	evidence?: { operations: Record<string, string>; gallery: string[] };
 	http?: {
 		host: string;
+		setup?: string;
+		apiKeyHeader?: 'X-API-Key' | 'Authorization';
+		oauth?: { grant: 'client_credentials'; tokenPath: string; scopes: string[] };
 		authentication: 'none' | 'oauth2' | 'apiKey';
 		routes: Record<
 			string,
@@ -20,6 +29,7 @@ export type ConnectorManifest = {
 				method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 				path: string;
 				fields?: string[];
+				presentation?: ConnectorPresentation;
 				effect: 'read' | 'standard' | 'destructive' | 'external_irreversible';
 			}
 		>;
@@ -48,6 +58,8 @@ export type ConnectorPackageInvocation = ConnectorPackageTarget & {
 };
 export type ConnectorSourcePackage = {
 	format: 1;
+	status: 'active';
+	scopes: string[];
 	key: string;
 	name: string;
 	sourceRevision: string;
@@ -56,6 +68,16 @@ export type ConnectorSourcePackage = {
 	operations: {
 		name: string;
 		routes: string[];
+		executionOwners: Record<string, string>;
+		presentation?: {
+			running: string;
+			completed: string;
+			action: string;
+			icon: string;
+			submitted?: { label: string; detail: string };
+			resultCount?: { field: string; singular: string; plural: string };
+			group?: { noun: string; fields: string[]; verb?: 'Checked' | 'Read' | 'Reviewed' };
+		};
 		effect: string;
 		readback: string | null;
 		verification: Record<string, unknown> | null;
@@ -77,6 +99,22 @@ export class ConnectorPackages {
 	}
 	async submit(input: { proposal: ConnectorProposal; digest: string; signature?: string }) {
 		return (await this.#transport.request('/connector-packages/submit', 'POST', input)).data;
+	}
+	async receipts(key?: string): Promise<
+		Array<
+			ConnectorPackageTarget & {
+				requestId: string;
+				key: string;
+				version: string;
+				operation: string;
+				createdAt: string;
+				state: 'pending' | 'acknowledged' | 'unconfirmed';
+				presentation?: ConnectorPresentation;
+				effect: string;
+			}
+		>
+	> {
+		return (await this.#transport.request('/connector-packages/receipts', 'GET', undefined, key ? { key } : {})).data;
 	}
 	async execute(input: ConnectorPackageInvocation) {
 		return (await this.#transport.request('/connector-packages/execute', 'POST', input)).data;
