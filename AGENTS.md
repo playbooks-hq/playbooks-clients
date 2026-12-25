@@ -1,11 +1,9 @@
 # Playbooks Clients
 
-Read every file under `../playbooks-harness/src/about/`, then use `../playbooks-harness/src/resources.md` and `../playbooks-harness/src/repositories/clients.md` for task-relevant context, including coding, docs, and testing preferences. Preserve the temporary Docs/CLI/MCP scope notice in the harness; existing commands do not establish approved product behavior. Read matching platform contracts, especially Workspace tenancy, before changing behavior. Harness files require explicit authorization naming `playbooks-harness` before mutation.
+In the Playbooks workspace, follow the [workspace instructions](../AGENTS.md) and shared [development authority](../playbooks-harness/src/preferences/coding.md#development-authority). Use the [Clients guide](../playbooks-harness/src/repositories/clients.md), applicable contracts and coding, documentation and testing preferences. Verify public behavior against current implementation.
 
 This repository owns `packages/sdk`, `packages/sdk-python`, `packages/cli`, and `packages/mcp`. MCP adapts CLI workflows; CLI owns terminal behavior and credential discovery; SDK owns explicit-input platform transport and resource-oriented operations. Python provides a separate SDK. Server owns permissions, billing, and execution. Follow nearby patterns and keep changes focused.
 
-Use pnpm from the root. Run `pnpm lint` and `pnpm typecheck` for changes. Build only when requested or when performing the explicitly requested release preparation. `pnpm release:prepare` builds and verifies artifacts without publishing. Packages share one version.
+Use pnpm from the root. Run `pnpm lint` and `pnpm typecheck` for changes. Build the affected packages when the task or its integration checks need compiled output. `pnpm release:prepare` builds and verifies artifacts without publishing. Packages share one version.
 
-Platform journeys remain in `../playbooks-auto/apps/tests`. This repository additionally owns the explicitly authorized SDK/CLI/MCP local integration suite in root `tests/`. Keep it focused on public client contracts and the dedicated Clients Workspace; do not expand it into platform journeys. Creating or changing tests, fixtures, snapshots, benchmarks, or CI requires explicit user scope. Ordinary implementation does not authorize test authoring.
-
-Only mutate this repository unless the user explicitly authorizes another project. Keep plans, progress, and handoffs in conversation, not repository files. Never use documentation folders as scratch space.
+Include focused SDK, CLI and MCP regressions with the affected client changes. Use the root `tests/` suite and dedicated Clients Workspace for integration checks. Platform journeys belong in Auto. Follow [test ownership](../playbooks-harness/src/preferences/testing.md#ownership-and-authoring).

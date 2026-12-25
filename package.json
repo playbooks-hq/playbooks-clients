@@ -25,10 +25,14 @@
     "lint:fix": "turbo run lint:fix",
     "format:fix": "turbo run format:fix",
     "clean": "node scripts/clean.mjs",
-    "commit": "scripts/commit.sh",
-    "deploy": "bash scripts/deploy.sh staging",
+    "commit": "bash scripts/commit.sh",
+    "sync": "node ../playbooks-scripts/src/delivery.mjs clients sync",
+    "deploy": "bash scripts/deploy.sh",
     "deploy:staging": "bash scripts/deploy.sh staging",
-    "deploy:production": "bash scripts/deploy.sh production"
+    "deploy:production": "bash scripts/deploy.sh production",
+    "rollout": "node ../playbooks-scripts/src/delivery.mjs clients rollout",
+    "rollout:staging": "node ../playbooks-scripts/src/delivery.mjs clients rollout staging",
+    "rollout:production": "node ../playbooks-scripts/src/delivery.mjs clients rollout production"
   },
   "devDependencies": {
     "turbo": "2.9.3",

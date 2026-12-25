@@ -26,7 +26,8 @@ Use these from the repository root. `npm run <script>` also works, with pnpm own
 
 | Command | Behavior |
 | --- | --- |
-| `npm run commit -- "Message"` | Stages all changes, commits, and pushes the current branch to its configured upstream. Requires an attached branch and upstream. The pre-commit hook checks staged source. |
+| `npm run commit -- "Message"` | Commits staged changes locally on the current branch. The pre-commit hook checks staged source. |
+| `npm run sync` | In the Playbooks workspace, push reviewed commits from `dev` to `origin/dev` and verify the remote revision. |
 | `pnpm lint:fix` | Runs lint fixes across TypeScript and Python package sources. |
 | `pnpm format` / `pnpm format:fix` | Checks or applies source formatting across all four packages. |
 | `pnpm clean` | Removes local Turbo and Python analysis caches. |

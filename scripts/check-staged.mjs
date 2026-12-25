@@ -23,9 +23,10 @@ const records = (buffer) =>
 const code = /\.(?:js|mjs|cjs|ts|tsx)$/;
 const packages = ["sdk", "cli", "mcp"];
 const script = /^scripts\/[^/]+\.[cm]js$/;
+const shell = /^scripts\/(commit|deploy)\.sh$/;
 const source = (path) =>
   script.test(path) ||
-  path === "scripts/commit.sh" ||
+  shell.test(path) ||
   (code.test(path) &&
     (packages.some((name) => path.startsWith("packages/" + name + "/src/")) ||
       path.startsWith("tests/"))) ||
@@ -105,7 +106,7 @@ if (staged.length) {
 
     for (const { path } of staged) {
       if (script.test(path)) run(process.execPath, ["--check", path], snapshot);
-      if (path === "scripts/commit.sh") run("bash", ["-n", path], snapshot);
+      if (shell.test(path)) run("bash", ["-n", path], snapshot);
     }
 
     const lint = async (name, cwd, config, paths) => {
