@@ -1,6 +1,68 @@
 import type { ToolDefinition } from 'src/tools/definition.js';
+import { z } from 'zod';
 
 export const workspaceConfigurationTools: ToolDefinition[] = [
+	...(
+		[
+			[
+				'destinations',
+				'List eligible shared Slack, Teams or Discord destinations and connection readiness. Complete provider connection and identity linking in Studio.',
+			],
+			['conversation-bindings', 'List shared destinations currently bound to Workspace Chats and Projects.'],
+			[
+				'bind-conversation',
+				'Bind a shared destination to an authorized Chat or Project. For reassignment, pass the existing binding ID and revision and get the user’s confirmation.',
+			],
+			[
+				'disconnect-conversation',
+				'Disconnect an existing shared conversation binding with the current revision and the user’s confirmation.',
+			],
+		] as const
+	).map(([operation, description]): ToolDefinition => {
+		const bind = operation === 'bind-conversation';
+		const disconnect = operation === 'disconnect-conversation';
+		return {
+			command: `workspace connector ${operation}`,
+			description,
+			toolset: 'workspace',
+			readOnly: !bind && !disconnect,
+			destructive: bind || disconnect,
+			options: {
+				workspace: { flag: 'workspace', description: 'Explicit Workspace UUID.', required: true },
+				provider: { flag: 'provider', description: 'slack, teams, or discord.', required: true },
+				account: { flag: 'account', description: 'Workspace connector account ID.', kind: 'number', required: true },
+				...(bind || disconnect
+					? { confirm: { flag: 'yes', description: 'Confirm the reviewed change.', kind: 'boolean' } }
+					: {}),
+				...(disconnect
+					? {
+							binding: {
+								flag: 'binding',
+								description: 'ID from conversation-bindings.',
+								kind: 'number',
+								required: true,
+							},
+							revision: { flag: 'revision', description: 'Current binding revision.', kind: 'number', required: true },
+						}
+					: {}),
+			},
+			...(bind
+				? {
+						dataSchema: z
+							.strictObject({
+								destinationId: z.string().min(1),
+								resourceType: z.enum(['chat', 'project']),
+								resourceId: z.string().min(1),
+								bindingId: z.number().int().positive().optional(),
+								bindingRevision: z.number().int().positive().optional(),
+							})
+							.refine(value => Boolean(value.bindingId) === Boolean(value.bindingRevision), {
+								message: 'Supply the binding ID and revision together for reassignment.',
+							}),
+					}
+				: {}),
+		};
+	}),
 	{
 		command: 'workspace update',
 		description: 'Update the active workspace profile.',

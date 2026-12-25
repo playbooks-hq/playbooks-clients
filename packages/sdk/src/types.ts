@@ -21,9 +21,9 @@ export interface CursorMeta {
 }
 export type Page = PageMeta | CursorMeta;
 
-export interface ApiResponse<T> {
+export interface ApiResponse<T, Meta = Page> {
 	data: T;
-	meta?: Page;
+	meta?: Meta;
 }
 
 /** Core fields derived from Server's public schemas and serializers. */

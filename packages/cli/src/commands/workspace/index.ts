@@ -1,5 +1,4 @@
 export {
-	listChannels,
 	fileSystem,
 	conversationPlans,
 	listWorkspaceChats,

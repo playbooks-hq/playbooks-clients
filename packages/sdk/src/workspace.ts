@@ -1,6 +1,7 @@
 import { Collection } from 'src/collection.js';
 import { Commands } from 'src/commands.js';
 import { ConnectorPackages } from 'src/connector-packages.js';
+import { Connectors } from 'src/connectors.js';
 import { CustomerArtifacts } from 'src/customer-artifacts.js';
 import { PlaybooksError } from 'src/error.js';
 import { ConversationPlans, FileSystem } from 'src/file-system.js';
@@ -203,7 +204,7 @@ export class Workspace extends Resource<WorkspaceData> {
 		return new ConnectorPackages(this.#transport);
 	}
 	get connectors() {
-		return { list: (options?: ListOptions) => listing(this.#transport, '/connectors', options) };
+		return new Connectors(this.#transport);
 	}
 	get secrets() {
 		return { list: (options?: ListOptions) => listing(this.#transport, '/secrets', options) };

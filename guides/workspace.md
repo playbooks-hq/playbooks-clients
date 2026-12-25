@@ -29,6 +29,19 @@ Use `members()` and `invitations.list()` before changing access. Roles are Viewe
 
 For Workspace membership changes, review `workspace.members.governance(memberId)` first. Check capabilities, blockers and the current revision for each action. Reassignment requires the recipient and removal requires the typed name. Inspect retention settings before restoring retained content.
 
+## Manage shared messaging destinations
+
+Connect Slack, Microsoft Teams, or Discord and link your provider identity in Studio. With Workspace Connector management access, you can then list eligible destinations and manage their bindings to authorized Chats and Projects. The developer key needs `connectors.manage`.
+
+```sh
+playbooks workspace connector destinations --workspace "$WORKSPACE_ID" --provider slack --account "$ACCOUNT_ID"
+playbooks workspace connector conversation-bindings --workspace "$WORKSPACE_ID" --provider slack --account "$ACCOUNT_ID"
+```
+
+Use the Connector account ID from `playbooks workspace connectors`. The TypeScript SDK exposes these operations through `workspace.connectors.shared("slack", accountId)`. The Python SDK exposes the same account through `workspace.connectors.shared("slack", account_id)` in both clients. The MCP Workspace tools use the same CLI operations.
+
+To move or disconnect a binding, inspect its current ID and revision first. If a change fails with a revision conflict or the response is lost, read the current bindings before resubmitting.
+
 ## Check the Inbox
 
 ```sh

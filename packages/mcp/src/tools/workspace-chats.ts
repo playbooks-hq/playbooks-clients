@@ -2,20 +2,6 @@ import type { ToolDefinition } from 'src/tools/definition.js';
 import { z } from 'zod';
 
 export const workspaceChatsTools: ToolDefinition[] = [
-	...['project'].map(
-		(owner): ToolDefinition => ({
-			command: `${owner} channels`,
-			description:
-				'Inspect channel assignments and readiness. Channel access is distinct from outbound connector tools; account setup and personal verification use secure controls.',
-			toolset: 'workspace',
-			readOnly: true,
-			destructive: false,
-			options: {
-				workspace: { flag: 'workspace', description: 'Workspace UUID.', required: true },
-				[owner]: { flag: owner, description: `${owner} UUID.`, required: true },
-			},
-		}),
-	),
 	...['get', 'download', 'replace', 'preview'].map(
 		(operation): ToolDefinition => ({
 			command: `workspace chat file-system ${operation}`,

@@ -27,8 +27,14 @@ export type {
 } from 'src/sites.js';
 export { Conversation, Conversations, ProjectConversations, Messages, Runs } from 'src/operators.js';
 export { Files } from 'src/files.js';
-export { Channels } from 'src/channels.js';
-export type { ChannelProvider } from 'src/channels.js';
+export { Connectors } from 'src/connectors.js';
+export type {
+	CollaborativeProvider,
+	ConversationBinding,
+	ConversationBindingInput,
+	SharedDestination,
+	SharedDestinationReadiness,
+} from 'src/connectors.js';
 export type * from 'src/types.js';
 export { Inbox } from 'src/inbox.js';
 export { ProjectTests } from 'src/project-tests.js';
@@ -63,3 +69,4 @@ export type { SiteAgentConnectionBinding, SiteAgentMcpBinding, SiteAgentSettings
 export { Commands } from 'src/commands.js';
 
 export * from 'src/connector-packages.js';
+export * from 'src/connector-cards.js';

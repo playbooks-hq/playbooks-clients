@@ -22,6 +22,7 @@ import { ask, terminal } from 'src/commands/terminal';
 import { workerOperation } from 'src/commands/worker';
 import { readChatConversation } from 'src/commands/workspace/chats';
 import { connectorPackages } from 'src/commands/workspace/connectors/packages';
+import { sharedConnector } from 'src/commands/workspace/connectors/shared';
 import { templateLifecycle } from 'src/commands/workspace/templates/lifecycle';
 import { CliError } from 'src/services/cli-client';
 import { run } from 'src/utils/cli-command';
@@ -774,13 +775,6 @@ cli
 	.action(run(workspace.importChatTemplateResources));
 
 cli
-	.command('project channels')
-	.describe('Inspect Project channel assignments and readiness.')
-	.option('--workspace', 'Workspace UUID.')
-	.option('--project', 'Project UUID.')
-	.action(run(workspace.listChannels));
-
-cli
 	.command('workspace chat file-system')
 	.describe('Read, download, replace or preview the full Chat tree. Use content for targeted edits.')
 	.action(() => cli.help('workspace chat file-system'));
@@ -1186,6 +1180,31 @@ cli
 	.option('--sort', 'Sort field:asc|desc; fields: id, createdAt, updatedAt.')
 	.action(run(workspace.listWorkspaceConnectors));
 
+for (const [operation, description] of [
+	['destinations', 'List shared destinations and conversation readiness for a connected provider account.'],
+	['conversation-bindings', 'List shared destinations bound to Chats and Projects.'],
+	['bind-conversation', 'Bind a shared destination to a Chat or Project using a linked provider identity.'],
+	['disconnect-conversation', 'Disconnect a shared destination using the current binding revision.'],
+] as const) {
+	const command = cli
+		.command('workspace connector ' + operation)
+		.describe(description)
+		.option('--workspace', 'Workspace UUID.')
+		.option('--provider', 'slack, teams, or discord.')
+		.option('--account', 'Workspace connector account ID.');
+	if (operation === 'bind-conversation')
+		command.option(
+			'--data',
+			'JSON destinationId, resourceType, resourceId and optional bindingId and bindingRevision, or - for stdin.',
+		);
+	if (operation === 'disconnect-conversation')
+		command
+			.option('--binding', 'ID returned by conversation-bindings.')
+			.option('--revision', 'Current binding revision.');
+	if (operation === 'bind-conversation' || operation === 'disconnect-conversation')
+		command.option('--yes', 'Confirm the reviewed change.', false);
+	command.action(run(sharedConnector(operation)));
+}
 cli
 	.command('workspace secrets')
 	.describe('List safe workspace secret metadata.')

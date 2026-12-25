@@ -29,6 +29,9 @@ for (const directory of [".", "packages/sdk-python", ...packages.map((name) => `
 const run = (command, args, cwd = root) =>
   execFileSync(command, args, { cwd, stdio: "inherit" });
 run("pnpm", ["install", "--lockfile-only", "--ignore-scripts", "--offline"]);
+// Public tarballs must not inherit a developer's Vite .env.production.
+process.env.VITE_BASE_URL = "https://api.playbooks.ai";
+process.env.VITE_WEB_DOMAIN = "https://www.playbooks.ai";
 for (const task of ["lint", "typecheck", "build"]) run("pnpm", [task]);
 mkdirSync(output, { recursive: true });
 const artifacts = [];

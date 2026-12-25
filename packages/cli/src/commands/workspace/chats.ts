@@ -1,16 +1,11 @@
 import { open, writeFile } from 'node:fs/promises';
 
 import { CliError } from 'src/services/cli-client';
-import { projectContext, workspaceContext, workspaceReferenceContext } from 'src/services/command-context';
+import { workspaceContext, workspaceReferenceContext } from 'src/services/command-context';
 import { projectConversationContext, workspaceConversationContext } from 'src/services/conversation-context';
 import { confirm } from 'src/utils/cli-confirm';
 import { identifier, input, integerOption, listParams, textOption } from 'src/utils/cli-input';
 import { sdkEnvelope, sdkList } from 'src/utils/sdk-output';
-
-export const listChannels = async (options: any) => {
-	const { projectResource } = await projectContext(options);
-	return sdkList(await projectResource.channels.list());
-};
 
 export const listWorkspaceChats = async (options: any) => {
 	const { workspaceResource } = await workspaceContext(options);

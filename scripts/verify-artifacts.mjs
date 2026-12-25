@@ -39,6 +39,13 @@ try {
     temporary,
     "node_modules/@playbooks/cli/dist/index.cjs",
   );
+  for (const file of ["index.cjs", "index.js"]) {
+    const bundle = readFileSync(path.join(path.dirname(cli), file), "utf8");
+    for (const host of ["api", "www"]) {
+      const origins = bundle.match(new RegExp(`https?://${host}\\.playbooks\\.[a-z.]+(?::[0-9]+)?`, "gi")) ?? [];
+      assert.deepEqual([...new Set(origins)], [`https://${host}.playbooks.ai`], `Unexpected ${host} origin in ${file}`);
+    }
+  }
   const mcp = path.join(
     temporary,
     "node_modules/@playbooks/mcp/dist/index.cjs",

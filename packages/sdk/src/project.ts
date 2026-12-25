@@ -1,4 +1,3 @@
-import { Channels } from 'src/channels.js';
 import { Collection } from 'src/collection.js';
 import { CustomerArtifacts } from 'src/customer-artifacts.js';
 import { PlaybooksError } from 'src/error.js';
@@ -186,9 +185,6 @@ export class Project extends Resource<ProjectData> {
 	}
 	get files() {
 		return new Files(this.#transport, `${this.#path}/files`);
-	}
-	get channels() {
-		return new Channels(this.#transport, `${this.#path}/channels`);
 	}
 	get conversations() {
 		return new ProjectConversations(this.#transport, this.#path, this.id, `/projects/${identifier(this.uuid)}`);

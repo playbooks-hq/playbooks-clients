@@ -29,6 +29,9 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "TID252"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["playbooks_sdk"]
+
 [tool.mypy]
 python_version = "3.11"
 strict = true

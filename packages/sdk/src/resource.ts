@@ -1,6 +1,6 @@
 import { PlaybooksError } from 'src/error.js';
 import type { Transport } from 'src/transport.js';
-import type { ApiResponse, ListOptions, RecordData } from 'src/types.js';
+import type { ApiResponse, ListOptions, Page, RecordData } from 'src/types.js';
 
 export const identifier = (value: unknown) => {
 	if (!['string', 'number'].includes(typeof value) || !/^[a-zA-Z0-9_-]+$/.test(String(value)))
@@ -60,12 +60,12 @@ export const action = async <T = RecordData>(
 	params: object = {},
 ): Promise<T> => succeeded((await transport.request(path, method, data, params, false)).data, path);
 
-export const listing = async <T extends object = RecordData>(
+export const listing = async <T extends object = RecordData, Meta = Page>(
 	transport: Transport,
 	path: string,
 	options: ListOptions = {},
 	readOnly = true,
-): Promise<ApiResponse<RecordResource<T>[]>> => {
+): Promise<ApiResponse<RecordResource<T>[], Meta>> => {
 	if (options.page !== undefined && (!Number.isSafeInteger(options.page) || options.page < 0))
 		throw new PlaybooksError(422, 'Page must be a nonnegative integer.');
 	const response = await transport.request(path, 'GET', undefined, options, readOnly);

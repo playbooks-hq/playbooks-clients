@@ -301,10 +301,6 @@ class Project(Resource):
         return Listing(self._transport, f"{self._path}/connectors")
 
     @property
-    def channels(self) -> Listing:
-        return Listing(self._transport, f"{self._path}/channels")
-
-    @property
     def files(self) -> Files:
         return Files(self._transport, f"{self._path}/files")
 

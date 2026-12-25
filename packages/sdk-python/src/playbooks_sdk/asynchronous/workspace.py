@@ -2,6 +2,7 @@ from typing import Any, Self, cast
 from urllib.parse import quote
 
 from playbooks_sdk.asynchronous.commands import Commands
+from playbooks_sdk.asynchronous.connectors import Connectors
 from playbooks_sdk.asynchronous.content import Artifacts, Sources
 from playbooks_sdk.asynchronous.core import (
     EditableCollection,
@@ -359,8 +360,8 @@ class Workspace(Resource):
         return Listing(self._transport, "/mcps")
 
     @property
-    def connectors(self) -> Listing:
-        return Listing(self._transport, "/connectors")
+    def connectors(self) -> Connectors:
+        return Connectors(self._transport, "/connectors")
 
     @property
     def secrets(self) -> Listing:

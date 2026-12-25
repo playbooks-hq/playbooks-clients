@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { PlaybooksSDK } from "../packages/sdk/dist/index.js";
+import {
+  connectorMatrixPreview,
+  connectorPresentation,
+  PlaybooksSDK,
+} from "../packages/sdk/dist/index.js";
 
 test("Artifact clients preserve editor kind, public origin, and export selection", async (t) => {
   const requests: {
@@ -256,4 +260,47 @@ test("Python sync and async clients preserve Command definitions and bindings", 
     },
   );
   assert.equal(check.status, 0, check.error?.message || check.stderr);
+});
+
+test("Connector presentations keep device layout and identity under host control", () => {
+  const read = connectorPresentation({
+    action: "read the current message",
+    running: "Reading Vestaboard message",
+    completed: "Read Vestaboard message",
+    icon: "magnifying-glass",
+    failure: {
+      label: "Couldn’t read the message",
+      recovery: "Check board access.",
+    },
+    card: connectorMatrixPreview({
+      title: "Current message",
+      fallback: "Layout unavailable.",
+    }),
+  });
+  assert.deepEqual(read.card.blocks, [{ kind: "matrix", field: "lines" }]);
+  assert.deepEqual(read.card.metadata, { source: "result", field: "label" });
+  assert.throws(
+    () => connectorPresentation({ ...read, cardRole: "result" }),
+    /placement/,
+  );
+  assert.throws(
+    () =>
+      connectorPresentation({
+        ...read,
+        card: { ...read.card, cardRole: "evidence" },
+      }),
+    /placement/,
+  );
+  assert.throws(() =>
+    connectorPresentation({ ...read, completed: "Used a tool" }),
+  );
+  assert.throws(() =>
+    connectorPresentation({
+      ...read,
+      failure: { ...read.failure, recovery: " " },
+    }),
+  );
+  assert.throws(() =>
+    connectorPresentation({ ...read, running: read.completed }),
+  );
 });
