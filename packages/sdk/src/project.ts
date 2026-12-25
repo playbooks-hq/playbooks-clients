@@ -29,10 +29,11 @@ import type {
 	ScheduleUpdate,
 	SettingsInput,
 	SourceInput,
+	TestScheduleInput,
 } from 'src/types.js';
 import { Workers } from 'src/workers.js';
 
-export interface Project extends Readonly<ProjectData> {
+export interface Project<Test extends boolean = false> extends Readonly<ProjectData> {
 	readonly uuid: string;
 }
 
@@ -55,7 +56,7 @@ export type SandboxConfigInput = {
 	network?: Record<string, unknown>;
 };
 
-export class Project extends Resource<ProjectData> {
+export class Project<Test extends boolean = false> extends Resource<ProjectData> {
 	declare readonly id: number;
 	declare readonly uuid: string;
 	declare readonly name: string;
@@ -271,12 +272,13 @@ export class Project extends Resource<ProjectData> {
 	}
 	get schedules() {
 		const path = `${this.#path}/schedules`;
-		const collection = new Collection<ScheduleData, ScheduleUpdate, ScheduleInput>(this.#transport, path);
+		type Input = Test extends true ? TestScheduleInput : ScheduleInput;
+		const collection = new Collection<ScheduleData, ScheduleUpdate<Input>, Input>(this.#transport, path);
 		return {
 			list: (options?: ListOptions) => collection.list(options),
 			get: (id: Identifier) => collection.get(id),
-			create: (input: ScheduleInput) => collection.create(input),
-			update: (id: Identifier, input: ScheduleUpdate) => collection.update(id, input),
+			create: (input: Input) => collection.create(input),
+			update: (id: Identifier, input: ScheduleUpdate<Input>) => collection.update(id, input),
 			delete: (id: Identifier, input: { revision: number }) =>
 				action(this.#transport, `${path}/${identifier(id)}`, 'DELETE', input),
 			run: (id: Identifier, input: ScheduleRunInput) =>
@@ -303,9 +305,10 @@ export class Projects {
 		const response = await listing<ProjectData>(this.#transport, '/projects', options);
 		return { ...response, data: response.data.map(item => new Project(this.#transport, item.toJSON())) };
 	}
-	async get(id: Identifier, options: ProjectGetOptions = {}) {
-		if ('agentId' in options) throw new PlaybooksError(422, 'Use Project Agent conversations for managed Agents.');
-		const { testId, ...params } = options;
+	async get<Options extends ProjectGetOptions = ProjectGetOptions>(id: Identifier, options?: Options) {
+		const selection: ProjectGetOptions = options ?? {};
+		if ('agentId' in selection) throw new PlaybooksError(422, 'Use Project Agent conversations for managed Agents.');
+		const { testId, ...params } = selection;
 		let path = `/projects/${identifier(id)}`;
 		if (testId !== undefined) path += `/tests/${identifier(testId)}/execution`;
 		const { data } = await this.#transport.request(path, 'GET', undefined, params);
@@ -316,7 +319,7 @@ export class Projects {
 					data.executionProfile === 'test' &&
 					data.childContext?.testId === String(testId);
 		if (!matches) throw new PlaybooksError(502, 'The Project identity did not match.');
-		return new Project(this.#transport, data, path);
+		return new Project<Options extends { testId: Identifier } ? true : false>(this.#transport, data, path);
 	}
 	async create(input: ProjectCreate) {
 		return new Project(this.#transport, await action(this.#transport, '/projects', 'POST', input));

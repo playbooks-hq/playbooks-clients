@@ -266,11 +266,13 @@ export const workspaceConfigurationTools: ToolDefinition[] = [
 	},
 	{
 		command: 'workspace connectors',
-		description: 'List workspace connector connections.',
+		description: 'List Workspace connections. Shared conversation accounts use serviceTarget operator.channels.',
 		toolset: 'workspace',
 		readOnly: true,
 		destructive: false,
 		options: {
+			purpose: { flag: 'purpose', description: 'integration (default), service_provider or all.' },
+			serviceTarget: { flag: 'service-target', description: 'Service target instead of purpose.' },
 			select: {
 				flag: 'select',
 				description: 'Comma-separated output fields, including nested fields. Pagination metadata is preserved.',

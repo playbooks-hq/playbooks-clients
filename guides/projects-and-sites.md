@@ -109,6 +109,16 @@ Check the final status and compare the Site's serving release with the accepted 
 
 Redeploy uses retained content with current Site configuration. Disconnecting a source preserves live content, data and release history. DNS edits apply to Playbooks-managed zones. Adding an external domain leaves its DNS in place.
 
+### Verify an external domain
+
+Add the domain with `playbooks workspace domain add --workspace W --data '{"name":"example.com"}'`. Use the returned UUID and publish the TXT record from `tasks.verification` at your DNS provider. Then run the ownership check with `domains.manage` access.
+
+```sh
+playbooks workspace domain verify --workspace W --domain DOMAIN_UUID --json
+```
+
+Both SDKs expose `workspace.domains.verify(domainUuid)`. Check `verified` before binding the hostname to a Site. If it is false, compare the TXT record with the returned task and retry after DNS propagation. After binding, use `site domain recheck` to check DNS and TLS readiness.
+
 ## Work in a Project Test
 
 Manage Test environments from the parent Project. Select the child explicitly to inspect its settings, runs and usage. Unsupported operations fail in the selected environment. Workspace and parent policy and budget limits still apply.

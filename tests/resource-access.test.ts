@@ -233,6 +233,17 @@ test("Command definition CLI and MCP schemas expose the reviewed operations", as
     const exported = tools.find(
       (tool: any) => tool.name === "playbooks_workspace_command_export",
     );
+    const connectors = tools.find(
+      (tool: any) => tool.name === "playbooks_workspace_connectors",
+    );
+    const verify = tools.find(
+      (tool: any) => tool.name === "playbooks_workspace_domain_verify",
+    );
+    assert(connectors.inputSchema.properties.serviceTarget);
+    assert(connectors.inputSchema.properties.purpose);
+    assert(verify.inputSchema.required.includes("domain"));
+    assert(verify.inputSchema.required.includes("workspace"));
+    assert.equal(verify.annotations.readOnlyHint, false);
     assert(validate && imported && exported);
     assert.equal(validate.annotations.readOnlyHint, true);
     assert.equal(imported.annotations.readOnlyHint, false);

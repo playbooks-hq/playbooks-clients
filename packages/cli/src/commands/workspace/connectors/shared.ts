@@ -1,5 +1,5 @@
 import { CliError } from 'src/services/cli-client';
-import { workspaceContext } from 'src/services/command-context';
+import { workspaceReferenceContext } from 'src/services/command-context';
 import { confirm } from 'src/utils/cli-confirm';
 import { identifier, input, integerOption } from 'src/utils/cli-input';
 import { sdkEnvelope, sdkList } from 'src/utils/sdk-output';
@@ -11,8 +11,8 @@ export const sharedConnector =
 		if (provider !== 'slack' && provider !== 'teams' && provider !== 'discord')
 			throw new CliError(422, 'Choose --provider slack, teams, or discord.');
 		const account = integerOption(options.account, 'account', 1);
-		const { workspaceResource, workspaceUuid } = await workspaceContext(options);
-		const connector = workspaceResource.connectors.shared(provider, account);
+		const { workspaceReference, workspaceUuid } = await workspaceReferenceContext(options);
+		const connector = workspaceReference.connectors.shared(provider, account);
 		const context = `${provider} account ${account} in Workspace ${workspaceUuid}`;
 		if (operation === 'destinations') return sdkList(await connector.listDestinations());
 		if (operation === 'conversation-bindings') return sdkList(await connector.listConversationBindings());

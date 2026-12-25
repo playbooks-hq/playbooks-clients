@@ -121,9 +121,13 @@ Inspect `metadata.operatorCommand` for the recorded identity. List active Comman
 
 ## Schedule a Chat message
 
-Each occurrence starts a fresh conversation. Save the complete instruction, references and attachments. An optional `originConversationId` records provenance. Preview the timing with `workspace.chatSchedules.preview` or `workspace.chat_schedules.preview`. Use elapsed minutes for an interval or a local time and IANA time zone for a calendar schedule.
+Each occurrence starts a fresh conversation by default. Set `targetConversationUuid` to continue a specific conversation. Omit the field on update to keep the existing destination, or send `null` to return to fresh conversations. Save the complete instruction, references and attachments. An optional `originConversationId` records provenance. Preview the timing with `workspace.chatSchedules.preview` or `workspace.chat_schedules.preview`. Use elapsed minutes for an interval or a local time and IANA time zone for a calendar schedule.
 
-Creation and run-now need stable `idempotencyKey` values. Updates need an `action` and `expectedRevision`. In MCP, enable `workspace` for `playbooks_workspace_chat-schedules` and the individual schedule tools. Check occurrence history for the conversation, model and outcome.
+To limit an interval to part of each day, supply a `dailyWindow` such as `{"start":"09:00","end":"17:00","timezone":"Europe/Paris","minutes":60}` with `intervalMinutes` set to 60. In a Chat update, put changed fields inside `changes`. Confirm email delivery in Studio. An API key can turn it off with `emailCondition: "off"`.
+
+Project schedules use the Project model. A destination must be active on the selected branch. For Project updates, send `revision` and the changed fields together at the top level. A Project daily window requires a daily recurrence with matching start time and time zone. Project Tests accept `modelId` and always start fresh.
+
+Creation and run-now for Chat schedules need stable `idempotencyKey` values. Updates need an `action` and `expectedRevision`. In MCP, enable `workspace` for `playbooks_workspace_chat-schedules` and the individual schedule tools. Check occurrence history for the conversation, model and outcome.
 
 ## Managed Agents
 

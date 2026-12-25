@@ -1,11 +1,11 @@
 import { CliError } from 'src/services/cli-client';
-import { projectContext, workspaceContext, workspaceReferenceContext } from 'src/services/command-context';
+import { projectContext, workspaceReferenceContext } from 'src/services/command-context';
 import { identifier, input, integerOption, listParams, textOption } from 'src/utils/cli-input';
 import { sdkEnvelope, sdkList } from 'src/utils/sdk-output';
 
 const siteContext = async (options: any) => {
-	const context = await workspaceContext(options);
-	return { ...context, site: await context.workspaceResource.sites.get(identifier(options.site, '--site')) };
+	const context = await workspaceReferenceContext(options);
+	return { ...context, site: await context.workspaceReference.sites.get(identifier(options.site, '--site')) };
 };
 const releaseFields = [
 	'expectedSource',
@@ -22,13 +22,13 @@ const confirmRelease = (options: any) => {
 		);
 };
 export const listSites = async (options: any) => {
-	const { workspaceResource } = await workspaceContext(options);
-	return sdkList(await workspaceResource.sites.list(listParams(options)));
+	const { workspaceReference } = await workspaceReferenceContext(options);
+	return sdkList(await workspaceReference.sites.list(listParams(options)));
 };
 export const getSite = async (options: any) => sdkEnvelope((await siteContext(options)).site);
 export const createSite = async (options: any) => {
-	const { workspaceResource } = await workspaceContext(options);
-	return sdkEnvelope(await workspaceResource.sites.create(await input(options, ['name', 'kind', 'source'])));
+	const { workspaceReference } = await workspaceReferenceContext(options);
+	return sdkEnvelope(await workspaceReference.sites.create(await input(options, ['name', 'kind', 'source'])));
 };
 export const updateSite = async (options: any) =>
 	sdkEnvelope(await (await siteContext(options)).site.update(await input(options, ['name'])));

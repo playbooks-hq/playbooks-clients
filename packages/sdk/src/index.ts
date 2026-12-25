@@ -30,6 +30,7 @@ export { Files } from 'src/files.js';
 export { Connectors } from 'src/connectors.js';
 export type {
 	CollaborativeProvider,
+	ConnectorListOptions,
 	ConversationBinding,
 	ConversationBindingInput,
 	SharedDestination,

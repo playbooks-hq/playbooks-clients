@@ -54,7 +54,23 @@ export const output = (response: any, options: any) => {
 	if (options.json || !process.stdout.isTTY) return console.log(JSON.stringify(result, null, 2));
 	if (options.select) return console.log(JSON.stringify(result, null, 2));
 	if (Array.isArray(result.data)) {
+		if (options.commandTitle === 'workspace connector destinations' && result.meta)
+			console.log(displayFields(result.meta));
 		if (!result.data.length) console.log('No records.');
+		else if (options.commandTitle === 'workspace connector conversation-bindings')
+			console.table(
+				result.data.map(({ id, revision, destination, resource }) => ({
+					id,
+					revision,
+					destination: terminalText(destination.name),
+					destinationId: terminalText(destination.id),
+					type: resource.type,
+					resource: terminalText(resource.name),
+					resourceId: terminalText(resource.id),
+				})),
+			);
+		else if (options.commandTitle?.startsWith('workspace connector-packages '))
+			console.log(JSON.stringify(result.data, null, 2));
 		else if (result.data.some(record => record === null || typeof record !== 'object'))
 			console.log(JSON.stringify(result.data, null, 2));
 		else
@@ -63,7 +79,9 @@ export const output = (response: any, options: any) => {
 					Object.fromEntries(
 						Object.entries(record).filter(
 							([key, value]) =>
-								['id', 'uuid', 'name', 'status', 'role', 'description'].includes(key) && typeof value !== 'object',
+								['id', 'uuid', 'name', 'status', 'role', 'description', 'revision', 'teamName', 'hostname'].includes(
+									key,
+								) && typeof value !== 'object',
 						),
 					),
 				),

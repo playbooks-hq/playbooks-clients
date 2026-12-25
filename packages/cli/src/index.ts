@@ -839,7 +839,7 @@ cli
 	.command('workspace chat-schedules')
 	.describe('List Chat scheduled messages.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.option('--conversation', 'Filter by the Chat owning this conversation UUID.')
+	.option('--conversation', 'Filter by the originating Chat conversation UUID.')
 	.action(run(workspace.listChatSchedules));
 
 cli
@@ -858,7 +858,7 @@ cli
 
 cli
 	.command('workspace chat-schedule create')
-	.describe('Save a self-contained Chat scheduled message; does not run it now.')
+	.describe('Save a Chat schedule. Use targetConversationUuid to continue an existing conversation.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--data', 'JSON instruction, conversation and timing or - for stdin.')
 	.option('--yes', 'Confirm enabling future scheduled execution.', false)
@@ -870,7 +870,7 @@ cli
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--schedule', 'Schedule UUID.')
 	.option('--data', 'JSON action and expectedRevision; run also requires a stable idempotencyKey.')
-	.option('--yes', 'Confirm execution or deletion effects.', false)
+	.option('--yes', 'Confirm destination changes, execution or deletion effects.', false)
 	.action(run(workspace.updateChatSchedule));
 
 cli.command('workspace clear').describe('Exit local workspace context.').action(run(workspace.clearWorkspace));
@@ -1172,7 +1172,9 @@ cli
 
 cli
 	.command('workspace connectors')
-	.describe('List workspace connector connections.')
+	.describe('List Workspace connections. Defaults to integrations.')
+	.option('--purpose', 'Filter by integration, service_provider or all.')
+	.option('--service-target', 'Select a service target such as operator.channels for shared messaging.')
 	.option('--query', 'Search text.')
 	.option('--page', 'Zero-based page.')
 	.option('--page-size', 'Records per page.')
@@ -1376,6 +1378,13 @@ cli
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.example('workspace domain add --data \'{"name":"app.example.com"}\'')
 	.action(run(workspace.addDomain));
+
+cli
+	.command('workspace domain verify')
+	.describe('Check the ownership TXT record for an existing domain. Check verified before binding a Site.')
+	.option('--domain', 'Workspace domain UUID.')
+	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
+	.action(run(workspace.verifyDomain));
 
 cli
 	.command('workspace domain records')
@@ -2027,7 +2036,9 @@ cli
 
 cli
 	.command('project schedule create')
-	.describe('Create a self-contained scheduled message.')
+	.describe(
+		'Create a schedule. Use targetConversationUuid to continue a conversation on the chosen branch. Only Tests accept modelId.',
+	)
 	.option('--yes', 'Confirm enabling scheduled execution.', false)
 	.option('--project', 'Project identifier.')
 	.option('--target-test', 'Test UUID under this Project.')
@@ -2040,14 +2051,16 @@ cli
 
 cli
 	.command('project schedule update')
-	.describe('Update a scheduled message atomically.')
+	.describe(
+		'Omit targetConversationUuid to keep the destination or send null to start fresh. Only Tests accept modelId.',
+	)
 	.option('--project', 'Project identifier.')
 	.option('--target-test', 'Test UUID under this Project.')
 	.option('--data', 'JSON object or - for stdin.')
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--schedule', 'Schedule identifier.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.example('project schedule update --project abc --data \'{"name":"Daily review","revision":1}\' --yes')
+	.example('project schedule update --project abc --schedule def --data \'{"name":"Daily review","revision":1}\' --yes')
 	.action(run(project.updateSchedule));
 
 cli
@@ -2059,7 +2072,7 @@ cli
 	.option('--yes', 'Confirm this operation.', false)
 	.option('--schedule', 'Schedule identifier.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
-	.example('project schedule delete --project abc --data \'{"revision":1}\' --yes')
+	.example('project schedule delete --project abc --schedule def --data \'{"revision":1}\' --yes')
 	.action(run(project.deleteSchedule));
 
 cli

@@ -276,8 +276,16 @@ export interface ScheduleAttachment {
 	mediaId: number;
 }
 
+export interface ScheduleDestination {
+	/** Omit to preserve the destination on update. Null starts a fresh conversation per occurrence. */
+	targetConversationUuid?: string | null;
+	dailyWindow?: { start: string; end: string; timezone: string; minutes: number } | null;
+	/** Enabling delivery requires confirmation by the actor in Studio. */
+	emailCondition?: 'off';
+}
+
 export type ChatScheduleTiming =
-	| { frequency: 'interval'; intervalMinutes: number }
+	| { frequency: 'interval'; intervalMinutes: number; dailyWindow?: ScheduleDestination['dailyWindow'] }
 	| { frequency: 'manual'; time?: string; timezone?: string }
 	| {
 			frequency: 'daily' | 'weekdays' | 'weekly' | 'monthly';
@@ -286,40 +294,56 @@ export type ChatScheduleTiming =
 			time: string;
 			timezone: string;
 	  };
-export type ChatScheduleInput = ChatScheduleTiming & {
-	name: string;
-	instructions: string;
-	references?: ScheduleReference[];
-	attachments?: ScheduleAttachment[];
-	enabled: boolean;
-};
+export type ChatScheduleInput = ChatScheduleTiming &
+	ScheduleDestination & {
+		name: string;
+		instructions: string;
+		references?: ScheduleReference[];
+		attachments?: ScheduleAttachment[];
+		enabled: boolean;
+	};
 export type ChatScheduleCreate = ChatScheduleInput & {
 	idempotencyKey: string;
 	originConversationId?: string;
 	originMessageId?: number;
 };
 export type ChatScheduleMutation = { expectedRevision: number } & (
-	| { action: 'update'; changes: ChatScheduleInput }
+	| { action: 'update'; changes: Partial<ChatScheduleInput> }
 	| { action: 'pause' | 'resume' | 'delete' }
 	| { action: 'run'; idempotencyKey: string }
 );
-export interface ScheduleInput {
+export interface ScheduleInput extends ScheduleDestination {
 	originConversationId?: number;
 	name: string;
 	instructions: string;
 	references?: ScheduleReference[];
 	attachments?: ScheduleAttachment[];
-	modelId?: number;
 	branchId?: number;
 	enabled?: boolean;
 	recurrence?: string | null;
 	time?: string | null;
 	timezone?: string | null;
 }
-export type ScheduleUpdate = Partial<Omit<ScheduleInput, 'originConversationId'>> & { revision: number };
+export type TestScheduleInput = Omit<ScheduleInput, keyof ScheduleDestination> & { modelId?: number };
+export type ScheduleUpdate<Input = ScheduleInput> = Partial<Omit<Input, 'originConversationId'>> & { revision: number };
 export interface ScheduleRunInput {
 	revision: number;
 	requestKey: string;
+}
+export interface DomainData extends RecordData {
+	uuid: string;
+	name: string;
+	verified: boolean;
+	tasks: {
+		verification: {
+			host: string;
+			type: 'TXT';
+			value: string;
+			ttl: number;
+			lastCheckedAt?: string | null;
+		} | null;
+		[key: string]: unknown;
+	};
 }
 export interface DnsRecordInput {
 	type?: string;
@@ -500,7 +524,9 @@ export interface LibraryData extends RecordData {
 	files?: Record<string, string>;
 	revision?: string;
 }
-export interface ScheduleData extends Omit<RecordData, keyof ScheduleInput>, ScheduleInput {
+export interface ScheduleData extends Omit<RecordData, keyof ScheduleInput>, Omit<ScheduleInput, 'emailCondition'> {
+	modelId?: number;
+	emailCondition?: 'off' | 'on' | 'changes' | 'failures' | 'attention' | null;
 	revision: number;
 	projectId: number;
 	projectAgentId?: number | null;

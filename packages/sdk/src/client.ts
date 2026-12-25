@@ -1,19 +1,27 @@
 import { name, version } from 'package.json';
 import { Commands } from 'src/commands.js';
+import { ConnectorPackages } from 'src/connector-packages.js';
+import { Connectors } from 'src/connectors.js';
 import { PlaybooksError } from 'src/error.js';
 import { chatConversations, Runs } from 'src/operators.js';
 import { Projects } from 'src/project.js';
 import { get, identifier, listing, record } from 'src/resource.js';
 import { ResourceSharing } from 'src/resource-sharing.js';
+import { Sites } from 'src/sites.js';
 import { Transport } from 'src/transport.js';
 import type { ApiResponse, SharedResourceListOptions, SharedResourcePage } from 'src/types.js';
 import type { ExploreTemplateListOptions, TemplateData } from 'src/types.js';
 import type { ClientOptions, Identifier, ListOptions, WorkspaceData, WorkspaceUpdate } from 'src/types.js';
-import { chats, updateWorkspace, Workspace } from 'src/workspace.js';
+import { chats, chatSchedules, domains, updateWorkspace, Workspace } from 'src/workspace.js';
 
 export interface WorkspaceReference {
 	projects: Projects;
 	commands: Commands;
+	connectors: Connectors;
+	connectorPackages: ConnectorPackages;
+	chatSchedules: ReturnType<typeof chatSchedules>;
+	domains: ReturnType<typeof domains>;
+	sites: Sites;
 	chats: ReturnType<typeof chats>;
 	conversations: ReturnType<typeof chatConversations>;
 	runs: Runs;
@@ -59,6 +67,11 @@ export class PlaybooksSDK {
 				return {
 					projects: new Projects(transport),
 					commands: new Commands(transport),
+					connectors: new Connectors(transport),
+					connectorPackages: new ConnectorPackages(transport),
+					chatSchedules: chatSchedules(transport),
+					domains: domains(transport),
+					sites: new Sites(transport),
 					chats: chats(transport),
 					conversations: chatConversations(transport, String(id)),
 					runs: new Runs(transport, '/chats/runs'),

@@ -57,6 +57,18 @@ export const workspaceDomainsTools: ToolDefinition[] = [
 		},
 	},
 	{
+		command: 'workspace domain verify',
+		description:
+			'Check the domain ownership TXT record and record verification. Inspect verified before binding to a Site.',
+		toolset: 'workspace',
+		readOnly: false,
+		destructive: false,
+		options: {
+			workspace: { flag: 'workspace', required: true, description: 'Workspace UUID.' },
+			domain: { flag: 'domain', required: true, description: 'Domain UUID.' },
+		},
+	},
+	{
 		command: 'workspace domain add',
 		description: 'Add an existing external domain; does not purchase a domain.',
 		toolset: 'workspace',

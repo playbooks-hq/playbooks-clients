@@ -70,7 +70,7 @@ export { invoicesOperations } from 'src/commands/workspace/invoices';
 export { settlementOperations, settlementsOperations } from 'src/commands/workspace/settlements';
 export { transfersOperations } from 'src/commands/workspace/transfers';
 export { listDomains } from 'src/commands/workspace/domains/list';
-export { getDomain } from 'src/commands/workspace/domains/get';
+export { getDomain, verifyDomain } from 'src/commands/workspace/domains/get';
 export { addDomain } from 'src/commands/workspace/domains/add';
 export { listRecords } from 'src/commands/workspace/domains/records';
 export { createRecord } from 'src/commands/workspace/domains/create-record';

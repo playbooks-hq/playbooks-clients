@@ -3,6 +3,11 @@ import { action, identifier, listing } from 'src/resource.js';
 import type { Transport } from 'src/transport.js';
 import type { ListOptions } from 'src/types.js';
 
+export interface ConnectorListOptions extends ListOptions {
+	purpose?: 'all' | 'integration' | 'service_provider';
+	serviceTarget?: string;
+}
+
 export type CollaborativeProvider = 'slack' | 'teams' | 'discord';
 export type SharedDestination = { id: string; name: string; teamName?: string };
 export type SharedDestinationReadiness = {
@@ -26,10 +31,13 @@ export type ConversationBindingInput = {
 } & ({ bindingId?: never; bindingRevision?: never } | { bindingId: number; bindingRevision: number });
 
 export class Connectors {
-	constructor(private readonly transport: Transport) {}
+	readonly #transport: Transport;
+	constructor(transport: Transport) {
+		this.#transport = transport;
+	}
 
-	list(options?: ListOptions) {
-		return listing(this.transport, '/connectors', options);
+	list(options?: ConnectorListOptions) {
+		return listing(this.#transport, '/connectors', options);
 	}
 
 	shared(provider: CollaborativeProvider, workspaceConnectorId: number) {
@@ -41,12 +49,12 @@ export class Connectors {
 		const bindings = `${account}/conversation-bindings`;
 		return {
 			listDestinations: () =>
-				listing<SharedDestination, SharedDestinationReadiness>(this.transport, `${account}/destinations`),
-			listConversationBindings: () => listing<ConversationBinding>(this.transport, bindings),
+				listing<SharedDestination, SharedDestinationReadiness>(this.#transport, `${account}/destinations`),
+			listConversationBindings: () => listing<ConversationBinding>(this.#transport, bindings),
 			saveConversationBinding: (input: ConversationBindingInput) =>
-				action<ConversationBinding>(this.transport, bindings, 'POST', input),
+				action<ConversationBinding>(this.#transport, bindings, 'POST', input),
 			removeConversationBinding: async (bindingId: number, bindingRevision: number) => {
-				await action(this.transport, `${bindings}/${identifier(bindingId)}`, 'DELETE', undefined, { bindingRevision });
+				await action(this.#transport, `${bindings}/${identifier(bindingId)}`, 'DELETE', undefined, { bindingRevision });
 			},
 		};
 	}

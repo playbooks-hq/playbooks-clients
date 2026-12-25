@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 
-import { workspaceContext } from 'src/services/command-context';
+import { workspaceReferenceContext } from 'src/services/command-context';
 import { confirm } from 'src/utils/cli-confirm';
 import { identifier, input, textOption } from 'src/utils/cli-input';
 import { sdkEnvelope, sdkList } from 'src/utils/sdk-output';
@@ -20,9 +20,9 @@ const definitionFields = [
 ];
 
 export const listWorkspaceCommands = async (options: any) => {
-	const { workspaceResource } = await workspaceContext(options);
+	const { workspaceReference } = await workspaceReferenceContext(options);
 	return sdkList(
-		await workspaceResource.commands.list({
+		await workspaceReference.commands.list({
 			query: options.query === undefined ? undefined : textOption(options.query, 'query'),
 			archived: Boolean(options.archived),
 		}),
@@ -43,8 +43,8 @@ export const workspaceCommands = async (
 		| 'import'
 		| 'export',
 ) => {
-	const { workspaceResource, workspaceUuid } = await workspaceContext(options);
-	const commands = workspaceResource.commands;
+	const { workspaceReference, workspaceUuid } = await workspaceReferenceContext(options);
+	const commands = workspaceReference.commands;
 	if (operation === 'validate' || operation === 'import') {
 		const data = await input(options, ['definition', 'bindings']);
 		if (operation === 'validate') return sdkEnvelope(await commands.validate(data));

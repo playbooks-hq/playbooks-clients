@@ -68,7 +68,8 @@ export const projectSchedulesTools: ToolDefinition[] = [
 	},
 	{
 		command: 'project schedule create',
-		description: 'Create a self-contained Project schedule. Each occurrence starts a fresh Project conversation.',
+		description:
+			'Create a self-contained Project schedule. Set targetConversationUuid to continue a conversation on the selected branch. Only Tests accept modelId. Tests always start fresh.',
 		toolset: 'project',
 		readOnly: false,
 		destructive: false,
@@ -100,6 +101,9 @@ export const projectSchedulesTools: ToolDefinition[] = [
 			'references',
 			'attachments',
 			'modelId',
+			'targetConversationUuid',
+			'dailyWindow',
+			'emailCondition',
 			'branchId',
 			'enabled',
 			'recurrence',
@@ -110,7 +114,8 @@ export const projectSchedulesTools: ToolDefinition[] = [
 	},
 	{
 		command: 'project schedule update',
-		description: 'Update the saved message, model, branch, and timing atomically.',
+		description:
+			'Omit targetConversationUuid to keep the destination or send null to reset it. Only Tests accept modelId.',
 		toolset: 'project',
 		readOnly: false,
 		destructive: true,
@@ -147,6 +152,9 @@ export const projectSchedulesTools: ToolDefinition[] = [
 			'references',
 			'attachments',
 			'modelId',
+			'targetConversationUuid',
+			'dailyWindow',
+			'emailCondition',
 			'branchId',
 			'enabled',
 			'recurrence',

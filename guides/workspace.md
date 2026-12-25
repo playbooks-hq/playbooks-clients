@@ -31,16 +31,27 @@ For Workspace membership changes, review `workspace.members.governance(memberId)
 
 ## Manage shared messaging destinations
 
-Connect Slack, Microsoft Teams, or Discord and link your provider identity in Studio. With Workspace Connector management access, you can then list eligible destinations and manage their bindings to authorized Chats and Projects. The developer key needs `connectors.manage`.
+Connect Slack, Microsoft Teams, or Discord and link your provider identity in Studio. With Workspace Connector management access, you can then list eligible destinations and manage their bindings to authorized Chats and Projects. Use a Workspace-wide developer key with `connectors.read` for account discovery and `connectors.manage` for destinations and bindings.
 
 ```sh
+playbooks workspace connectors --workspace "$WORKSPACE_ID" --service-target operator.channels
 playbooks workspace connector destinations --workspace "$WORKSPACE_ID" --provider slack --account "$ACCOUNT_ID"
 playbooks workspace connector conversation-bindings --workspace "$WORKSPACE_ID" --provider slack --account "$ACCOUNT_ID"
 ```
 
-Use the Connector account ID from `playbooks workspace connectors`. The TypeScript SDK exposes these operations through `workspace.connectors.shared("slack", accountId)`. The Python SDK exposes the same account through `workspace.connectors.shared("slack", account_id)` in both clients. The MCP Workspace tools use the same CLI operations.
+Choose the account ID from the first command. Without a filter, the list shows integrations. Use `--purpose service_provider` for all service accounts or `--purpose all` for both kinds. In TypeScript, call `workspace.connectors.list({ serviceTarget: "operator.channels" })`. In Python, use `workspace.connectors.list(service_target="operator.channels")`.
+
+The TypeScript SDK exposes these operations through `workspace.connectors.shared("slack", accountId)`. The Python SDK exposes the same account through `workspace.connectors.shared("slack", account_id)` in both clients. The MCP Workspace tools use the same CLI operations.
 
 To move or disconnect a binding, inspect its current ID and revision first. If a change fails with a revision conflict or the response is lost, read the current bindings before resubmitting.
+
+For a known Workspace UUID, use `client.workspaces.reference(uuid)` in either SDK to avoid fetching Workspace metadata. The CLI also uses this approach for Commands, Connectors, Chat schedules, domains and Sites. Each operation still requires its own permissions.
+
+## Review a Connector package
+
+Use `workspace.connectorPackages` in TypeScript or `workspace.connector_packages` in synchronous and asynchronous Python. Both expose `sources`, `list`, `preview`, `submit`, `manage`, `execute` and `receipts`. In the CLI, start with `playbooks workspace connector-packages sources --workspace W --key KEY`.
+
+Review the proposal preview and submit its exact digest. When installing, include the previous digest or `null` for a first install. Call `execute` without confirmation to preview the operation. Confirm only the reviewed request, keeping its request ID and inputs. If the outcome is uncertain, inspect receipts before retrying.
 
 ## Check the Inbox
 

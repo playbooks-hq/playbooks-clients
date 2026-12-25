@@ -16,7 +16,9 @@ export const updateSchedule = async (options: any) => {
 		'instructions',
 		'references',
 		'attachments',
-		'modelId',
+		...(options['target-test'] !== undefined
+			? ['modelId']
+			: ['targetConversationUuid', 'dailyWindow', 'emailCondition']),
 		'branchId',
 		'enabled',
 		'recurrence',

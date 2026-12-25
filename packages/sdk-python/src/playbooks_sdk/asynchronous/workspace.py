@@ -2,7 +2,7 @@ from typing import Any, Self, cast
 from urllib.parse import quote
 
 from playbooks_sdk.asynchronous.commands import Commands
-from playbooks_sdk.asynchronous.connectors import Connectors
+from playbooks_sdk.asynchronous.connectors import ConnectorPackages, Connectors
 from playbooks_sdk.asynchronous.content import Artifacts, Sources
 from playbooks_sdk.asynchronous.core import (
     EditableCollection,
@@ -232,6 +232,12 @@ class DnsRecords(Listing):
 
 
 class Domains(ReadCollection):
+    async def verify(self, domain_id: Identifier) -> Data:
+        result: Data = await self._action(
+            f"{self._path}/{identifier(domain_id)}/verify", "POST", {}
+        )
+        return result
+
     async def add(self, data: Data) -> Any:
         return await self._action(self._path, "POST", data)
 
@@ -360,6 +366,10 @@ class Workspace(Resource):
         return Listing(self._transport, "/mcps")
 
     @property
+    def connector_packages(self) -> ConnectorPackages:
+        return ConnectorPackages(self._transport, "/connector-packages")
+
+    @property
     def connectors(self) -> Connectors:
         return Connectors(self._transport, "/connectors")
 
@@ -411,6 +421,26 @@ class WorkspaceReference:
 
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
+
+    @property
+    def connectors(self) -> Connectors:
+        return Connectors(self._transport, "/connectors")
+
+    @property
+    def connector_packages(self) -> ConnectorPackages:
+        return ConnectorPackages(self._transport, "/connector-packages")
+
+    @property
+    def sites(self) -> Sites:
+        return Sites(self._transport)
+
+    @property
+    def domains(self) -> Domains:
+        return Domains(self._transport, "/domains")
+
+    @property
+    def chat_schedules(self) -> ChatSchedules:
+        return ChatSchedules(self._transport, "/chats/schedules")
 
     @property
     def projects(self) -> Projects:

@@ -4,7 +4,7 @@ from urllib.parse import quote
 from playbooks_sdk.error import PlaybooksError
 from playbooks_sdk.resource import ApiResponse, Data, Identifier, Resource, identifier
 from playbooks_sdk.sync.commands import Commands
-from playbooks_sdk.sync.connectors import Connectors
+from playbooks_sdk.sync.connectors import ConnectorPackages, Connectors
 from playbooks_sdk.sync.content import Artifacts, Sources
 from playbooks_sdk.sync.core import (
     EditableCollection,
@@ -222,6 +222,10 @@ class DnsRecords(Listing):
 
 
 class Domains(ReadCollection):
+    def verify(self, domain_id: Identifier) -> Data:
+        result: Data = self._action(f"{self._path}/{identifier(domain_id)}/verify", "POST", {})
+        return result
+
     def add(self, data: Data) -> Any:
         return self._action(self._path, "POST", data)
 
@@ -350,6 +354,10 @@ class Workspace(Resource):
         return Listing(self._transport, "/mcps")
 
     @property
+    def connector_packages(self) -> ConnectorPackages:
+        return ConnectorPackages(self._transport, "/connector-packages")
+
+    @property
     def connectors(self) -> Connectors:
         return Connectors(self._transport, "/connectors")
 
@@ -401,6 +409,26 @@ class WorkspaceReference:
 
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
+
+    @property
+    def connectors(self) -> Connectors:
+        return Connectors(self._transport, "/connectors")
+
+    @property
+    def connector_packages(self) -> ConnectorPackages:
+        return ConnectorPackages(self._transport, "/connector-packages")
+
+    @property
+    def sites(self) -> Sites:
+        return Sites(self._transport)
+
+    @property
+    def domains(self) -> Domains:
+        return Domains(self._transport, "/domains")
+
+    @property
+    def chat_schedules(self) -> ChatSchedules:
+        return ChatSchedules(self._transport, "/chats/schedules")
 
     @property
     def projects(self) -> Projects:

@@ -35,6 +35,7 @@ import type {
 	ChatTemplateSetupItem,
 	ChatUpdate,
 	DnsRecordInput,
+	DomainData,
 	Identifier,
 	ListOptions,
 	SettingsInput,
@@ -90,18 +91,7 @@ export class Workspace extends Resource<WorkspaceData> {
 		);
 	}
 	get chatSchedules() {
-		const path = '/chats/schedules';
-		return {
-			list: async () => {
-				const response = await this.#transport.request(path, 'GET');
-				return { ...response, data: response.data.map(record) };
-			},
-			get: (id: Identifier) => get(this.#transport, `${path}/${identifier(id)}`),
-			preview: (input: ChatScheduleTiming) => action(this.#transport, `${path}/preview`, 'POST', input),
-			create: (input: ChatScheduleCreate) => action(this.#transport, path, 'POST', input),
-			update: (id: Identifier, input: ChatScheduleMutation) =>
-				action(this.#transport, `${path}/${identifier(id)}`, 'PUT', input),
-		};
+		return chatSchedules(this.#transport);
 	}
 	get files() {
 		return new Files(this.#transport, '/files');
@@ -240,21 +230,7 @@ export class Workspace extends Resource<WorkspaceData> {
 		return { list: (options?: ListOptions) => listing(this.#transport, '/workspace/transfers', options) };
 	}
 	get domains() {
-		return {
-			list: (options?: ListOptions) => listing(this.#transport, '/domains', options),
-			get: (id: Identifier) => get(this.#transport, `/domains/${identifier(id)}`),
-			add: (input: { name: string }) => action(this.#transport, '/domains', 'POST', input),
-			records: (domainId: Identifier) => {
-				const path = `/domains/${identifier(domainId)}/dns-records`;
-				return {
-					list: (options?: ListOptions) => listing(this.#transport, path, options),
-					create: (input: DnsRecordInput) => action(this.#transport, path, 'POST', input),
-					update: (id: Identifier, input: DnsRecordInput) =>
-						action(this.#transport, `${path}/${identifier(id)}`, 'PUT', input),
-					delete: (id: Identifier) => action(this.#transport, `${path}/${identifier(id)}`, 'DELETE'),
-				};
-			},
-		};
+		return domains(this.#transport);
 	}
 }
 
@@ -306,5 +282,38 @@ export const chats = (transport: Transport) => {
 		sources: (id: Identifier) => new Sources(transport, `${path}/${identifier(id)}/sources`),
 		artifacts: (id: Identifier) => new CustomerArtifacts<'chat'>(transport, `${path}/${identifier(id)}/artifacts`),
 		fileSystem: (id: Identifier) => new FileSystem(transport, `${path}/${identifier(id)}/file-system`),
+	};
+};
+
+export const domains = (transport: Transport) => {
+	return {
+		list: (options?: ListOptions) => listing(transport, '/domains', options),
+		get: (id: Identifier) => get<DomainData>(transport, `/domains/${identifier(id)}`),
+		add: (input: { name: string }) => action<DomainData>(transport, '/domains', 'POST', input),
+		verify: (id: Identifier) => action<DomainData>(transport, `/domains/${identifier(id)}/verify`, 'POST', {}),
+		records: (domainId: Identifier) => {
+			const path = `/domains/${identifier(domainId)}/dns-records`;
+			return {
+				list: (options?: ListOptions) => listing(transport, path, options),
+				create: (input: DnsRecordInput) => action(transport, path, 'POST', input),
+				update: (id: Identifier, input: DnsRecordInput) => action(transport, `${path}/${identifier(id)}`, 'PUT', input),
+				delete: (id: Identifier) => action(transport, `${path}/${identifier(id)}`, 'DELETE'),
+			};
+		},
+	};
+};
+
+export const chatSchedules = (transport: Transport) => {
+	const path = '/chats/schedules';
+	return {
+		list: async (options: { originConversationId?: string; conversationOnly?: boolean } = {}) => {
+			const response = await transport.request(path, 'GET', undefined, options);
+			return { ...response, data: response.data.map(record) };
+		},
+		get: (id: Identifier) => get(transport, `${path}/${identifier(id)}`),
+		preview: (input: ChatScheduleTiming) => action(transport, `${path}/preview`, 'POST', input),
+		create: (input: ChatScheduleCreate) => action(transport, path, 'POST', input),
+		update: (id: Identifier, input: ChatScheduleMutation) =>
+			action(transport, `${path}/${identifier(id)}`, 'PUT', input),
 	};
 };

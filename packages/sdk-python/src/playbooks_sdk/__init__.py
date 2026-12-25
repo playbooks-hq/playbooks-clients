@@ -16,6 +16,12 @@ from playbooks_sdk.command_types import (
     CommandReference,
     CommandUpdate,
 )
+from playbooks_sdk.connectors import (
+    ConnectorPackageAction,
+    ConnectorPackageInvocation,
+    ConnectorProposal,
+    ConnectorSubmission,
+)
 from playbooks_sdk.content_types import (
     ArtifactExportOptions,
     ArtifactPrepareInput,
@@ -34,6 +40,10 @@ from playbooks_sdk.sync.sites import Site
 from playbooks_sdk.sync.workspace import Workspace
 
 __all__ = [
+    "ConnectorProposal",
+    "ConnectorSubmission",
+    "ConnectorPackageInvocation",
+    "ConnectorPackageAction",
     "CommandCreate",
     "CommandDefinition",
     "CommandDefinitionConfiguration",
