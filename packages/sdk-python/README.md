@@ -2,7 +2,7 @@
 
 Use `playbooks-sdk` to automate work in Playbooks. Start with a script that lists your Workspaces, then inventory Projects, edit a guide or ask an Operator to check the schedule.
 
-[Quick start](#quick-start) · [Projects](#list-projects-and-chats) · [Files](#update-an-event-guide) · [Artifacts](#edit-a-document) · [Operators](#ask-an-operator) · [Async](#use-asyncio) · [Troubleshooting](#troubleshooting)
+[Quick start](#quick-start) · [Projects](#list-projects-and-chats) · [Files](#update-an-event-guide) · [Artifacts](#edit-a-document) · [Operators](#ask-an-operator) · [Connector cards](#visualize-a-connector-read) · [Async](#use-asyncio) · [Troubleshooting](#troubleshooting)
 
 ## Installation
 
@@ -150,6 +150,48 @@ with PlaybooksSDK(api_key=os.environ["PLAYBOOKS_API_KEY"]) as client:
 ```
 
 A message may queue or need clarification. [Follow the selected run](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/operators.md) to verify completion.
+
+## Visualize a connector read
+
+Use `ConnectorReadCardOptions` to declare a visualization or actions for a version-one read card. This example uses the first two columns for day and boxes packed. It converts parallel source arrays into a chronological table.
+
+```python
+from playbooks_sdk import ConnectorCardCollectionTransform, ConnectorReadCardOptions
+
+options: ConnectorReadCardOptions = {
+    "visualization": {
+        "views": ["line", "bar", "table"],
+        "labelColumn": 0,
+        "valueColumn": 1,
+        "summary": "sum",
+        "unit": "boxes",
+        "xAxis": "time",
+        "gapAfterMs": 86_400_000,
+    },
+    "actions": ["expand", "download", "artifact", "source"],
+    "attribution": "Daily totals from the warehouse packing log.",
+    "sourceLink": {"host": "packing.example", "path": ["reports", {"field": "reportId"}]},
+}
+
+transform: ConnectorCardCollectionTransform = {
+    "rows": "parallel",
+    "cells": [{"column": 0, "kind": "unixTime", "unit": "seconds"}],
+    "sort": {"column": 0, "direction": "asc"},
+    "window": {"position": "tail", "count": 14},
+}
+```
+
+Include `**options` at the top level of the read card dictionary alongside `version`, `template` and `blocks`. Put `transform` in the table-layout collection block. This example uses a required timestamp in column zero, equal-length source arrays, and a collection limit of 14 rows. For a revenue card, set `unit` to `{"source": "result", "field": "currency"}` to show the currency returned by the operation.
+
+The first declared view opens by default and Table remains available. Use `xAxis: "category"` to preserve row order or omit it to detect time labels automatically. Studio recognizes `YYYY-MM-DD`, ISO timestamps with `Z` or `±HH:mm`, and the host's older UTC and offset labels. Time charts order a series at millisecond precision before applying ranges. Invalid labels for an explicit time axis or duplicate times at that precision use Table with the original values. Missing values or elapsed times above `gapAfterMs` leave gaps in time-based lines.
+
+Use `sourceLink` with the `source` action and the exact approved host. An invalid or missing result ID hides Source. Set optional `attribution` to a single line of up to 200 characters. CSV keeps the selected rows and carries Unit, Source and Attribution when available. The Data Artifact retains the full bounded table and its export context.
+
+Studio controls placement and Server checks permissions. The header shows at most two controls. **Refresh** gets its own button when eligible. With **Refresh** visible or hidden, Studio shows one eligible secondary control directly, including the **Switch view** picker, and groups two or more under **More**. Studio omits the secondary slot when empty and the whole control area when no controls are available. Range and series selectors stay in the card body.
+
+A single muted, left-aligned footer shows **Updated** from Server's `cardHeader.updatedAt`, the time of a successful read. Provider data freshness is separate. A historical `requestedAt` without an update time appears as **Requested**. Optional `metadata` follows a middle dot when there is a time. If a refresh fails, Studio keeps the last successful time. Server supplies the trusted timestamp.
+
+Add the card to the read operation's presentation and check fictional results with `workspace.connector_packages.validate(proposal, samples)`. Both SDK transports accept the same dictionary. [See a complete card and the Studio action requirements](https://github.com/playbooks-hq/playbooks-clients/blob/main/packages/sdk/README.md#visualize-a-connector-read).
 
 ## Use asyncio
 

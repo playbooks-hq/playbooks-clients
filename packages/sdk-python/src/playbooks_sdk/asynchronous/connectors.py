@@ -6,8 +6,11 @@ from playbooks_sdk.connectors import (
     ConnectorPackageAction,
     ConnectorPackageInvocation,
     ConnectorProposal,
+    ConnectorProposalValidation,
     ConnectorSubmission,
     collaborative_account,
+    validation_report,
+    validation_request,
 )
 from playbooks_sdk.resource import ApiResponse, Data, identifier
 
@@ -67,6 +70,14 @@ class ConnectorPackages(Endpoint):
         body: Data = dict(proposal) if sample is None else {"proposal": proposal, "sample": sample}
         result: Data = await self._action(f"{self._path}/preview", "POST", body)
         return result
+
+    async def validate(
+        self, proposal: ConnectorProposal, samples: list[Data] | None = None
+    ) -> ConnectorProposalValidation:
+        """Check a draft and up to six inert samples without submitting or executing it."""
+        body = validation_request(proposal, samples)
+        response = await self._transport.request(f"{self._path}/preview", "POST", body)
+        return validation_report(response["data"], len(samples or []))
 
     async def submit(self, data: ConnectorSubmission) -> Data:
         result: Data = await self._action(f"{self._path}/submit", "POST", dict(data))

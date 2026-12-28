@@ -17,9 +17,20 @@ from playbooks_sdk.command_types import (
     CommandUpdate,
 )
 from playbooks_sdk.connectors import (
+    ConnectorCardAction,
+    ConnectorCardCollectionCellTransform,
+    ConnectorCardCollectionTransform,
+    ConnectorCardSourceLink,
+    ConnectorCardUnitBinding,
+    ConnectorCardView,
+    ConnectorCardVisualization,
     ConnectorPackageAction,
     ConnectorPackageInvocation,
     ConnectorProposal,
+    ConnectorProposalDiagnostic,
+    ConnectorProposalValidation,
+    ConnectorReadCardOptions,
+    ConnectorSampleValidation,
     ConnectorSubmission,
 )
 from playbooks_sdk.content_types import (
@@ -40,7 +51,18 @@ from playbooks_sdk.sync.sites import Site
 from playbooks_sdk.sync.workspace import Workspace
 
 __all__ = [
+    "ConnectorCardAction",
+    "ConnectorCardCollectionCellTransform",
+    "ConnectorCardCollectionTransform",
+    "ConnectorCardSourceLink",
+    "ConnectorCardUnitBinding",
+    "ConnectorCardView",
+    "ConnectorCardVisualization",
     "ConnectorProposal",
+    "ConnectorProposalDiagnostic",
+    "ConnectorProposalValidation",
+    "ConnectorReadCardOptions",
+    "ConnectorSampleValidation",
     "ConnectorSubmission",
     "ConnectorPackageInvocation",
     "ConnectorPackageAction",

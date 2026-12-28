@@ -680,13 +680,26 @@ cli
 	.action(run(creators.listWorkspaces));
 
 // Workspace
-for (const operation of ['sources', 'list', 'preview', 'submit', 'manage', 'execute', 'receipts'] as const) {
+for (const operation of [
+	'sources',
+	'list',
+	'preview',
+	'validate',
+	'submit',
+	'manage',
+	'execute',
+	'receipts',
+] as const) {
 	const command = cli
 		.command('workspace connector-packages ' + operation)
 		.describe('Connector packages · ' + operation)
 		.option('--workspace', 'Workspace identifier.');
 	if (operation === 'sources') command.option('--key', 'Inspect one connector source revision by key.');
 	else if (operation === 'receipts') command.option('--key', 'Filter request history by connector key.');
+	else if (operation === 'validate')
+		command
+			.describe('Check a proposal and up to six inert samples. Exits 2 if any check fails or is unavailable.')
+			.option('--data', 'Proposal, {proposal, samples}, or - for stdin.');
 	else if (operation !== 'list') command.option('--data', 'JSON object or - for stdin.');
 	if (operation === 'submit' || operation === 'manage' || operation === 'execute')
 		command.option('--yes', 'Confirm this reviewed change.', false);

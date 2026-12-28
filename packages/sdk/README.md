@@ -2,7 +2,7 @@
 
 Use `@playbooks/sdk` in a Node.js backend or script to manage Playbooks from your own application. List Projects, update an event guide or ask an Operator to review your work.
 
-[Quick start](#quick-start) · [Projects](#find-or-create-a-project) · [Files](#update-an-event-guide) · [Artifacts](#edit-a-document) · [Operators](#ask-an-operator) · [Sites](#find-a-site) · [Troubleshooting](#troubleshooting)
+[Quick start](#quick-start) · [Projects](#find-or-create-a-project) · [Files](#update-an-event-guide) · [Artifacts](#edit-a-document) · [Operators](#ask-an-operator) · [Connector cards](#visualize-a-connector-read) · [Sites](#find-a-site) · [Troubleshooting](#troubleshooting)
 
 ## Installation
 
@@ -158,6 +158,89 @@ console.log(message.id, message.status, message.latestRun?.id);
 ```
 
 A message may queue or need clarification. [Inspect and follow the selected run](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/operators.md) to verify completion. Disconnecting leaves accepted work running.
+
+## Visualize a connector read
+
+Set optional `visualization` and `actions` fields on a version-one read card. This example charts daily packing totals from a `totals` object with parallel `day` and `count` arrays.
+
+```ts
+import { connectorCards } from '@playbooks/sdk';
+
+const card = connectorCards.custom({
+  title: 'Packing totals',
+  fallback: 'Packing totals are unavailable.',
+  attribution: 'Daily totals from the warehouse packing log.',
+  visualization: {
+    views: ['line', 'bar', 'table'],
+    labelColumn: 0,
+    valueColumn: 1,
+    summary: 'sum',
+    unit: 'boxes',
+    ranges: [7, 14],
+    xAxis: 'time',
+    gapAfterMs: 86_400_000,
+  },
+  actions: ['expand', 'download', 'artifact', 'source'],
+  sourceLink: { host: 'packing.example', path: ['reports', { field: 'reportId' }] },
+}, [{
+  kind: 'collection',
+  source: 'result',
+  field: 'totals',
+  layout: 'table',
+  limit: 14,
+  columns: [
+    { label: 'Day', property: 'day', type: 'timestamp' },
+    { label: 'Packed', property: 'count', type: 'number' },
+  ],
+  transform: {
+    rows: 'parallel',
+    cells: [{ column: 0, kind: 'unixTime', unit: 'seconds' }],
+    sort: { column: 0, direction: 'asc' },
+    window: { position: 'tail', count: 14 },
+  },
+}]);
+```
+
+Use one table or table-layout collection with up to 6 columns and 20 displayed rows. Set distinct zero-based indices for `labelColumn`, numeric `valueColumn` and optional `seriesColumn`. Declare one or more unique views from `line`, `area`, `bar`, `sparkline`, `comparison`, `donut`, `progress` and `table`. The first opens by default and Table stays available as a fallback. Choose `last` or `sum` for the summary and supply a positive `goal` for `progress`. Each `ranges` entry is a unique trailing row count per series, from 1 through the table row count or collection limit.
+
+Set `unit` to plain text up to 24 characters, or bind it to a result string. For revenue, `{ source: 'result', field: 'currency' }` can resolve to `USD`. Use `property` for one child lookup. The resolved card carries the plain-text unit when the result supplies a valid string.
+
+Use `xAxis: 'category'` to preserve row order or `xAxis: 'time'` to require valid time labels. Omit `xAxis` for automatic detection. Use `YYYY-MM-DD` dates or ISO timestamps with `Z` or a `±HH:mm` offset. Studio also recognizes the host's older space-separated `UTC` and offset labels. Fractional seconds can contain up to nine digits. The chart sorts each time series at millisecond precision before applying `ranges`. Invalid labels on an explicit time axis, or times within a series that fall in the same millisecond, use Table with the original values. In time-based lines, missing values leave gaps. Set `gapAfterMs` to a positive safe integer to break a line when adjacent samples are farther apart than that many milliseconds. Use it with time or automatic axes.
+
+#### Prepare a collection
+
+Use `collection.transform` when the result needs reshaping before display. Declare at least one step. Server applies steps in the order shown, then applies the collection's `limit`. A transform inspects up to 2,000 source rows.
+
+| Step | Declaration | Requirements |
+| --- | --- | --- |
+| Read parallel columns | `rows: 'parallel'` | Bind equal-length arrays by unique column `property` names. Use direct properties of the collection object. |
+| Convert cells | `cells` | Use distinct zero-based indices. `{ column, kind: 'scale', factor }` multiplies a numeric column by a finite factor from `1e-9` to `1e9`. `{ column, kind: 'unixTime', unit }` converts safe integer `seconds` or `milliseconds` to UTC ISO timestamps in a timestamp column. |
+| Sort by time | `sort: { column, direction }` | Use a required timestamp column and `asc` or `desc`. Supply one consistent kind of timestamp throughout the source. |
+| Select a window | `window: { position, count }` | Use `head` or `tail` with a count from 1 through the collection limit. |
+
+Optional missing values stay missing. A missing collection, unequal parallel arrays or invalid sort keys make the transformed data unavailable. For HTTP packages, bind the collection through a named result field. Native reads can also declare a compatible root collection.
+
+#### Offer result actions
+
+Declare only distinct actions that fit the card. Studio checks the current result and permissions before making actions available.
+
+| Declaration | Studio behavior |
+| --- | --- |
+| `refresh` | Requests a fresh native read only when the operation can run automatically under current authority. Installed HTTP operations use their normal approval flow. |
+| `expand` | Opens the saved card for inspection. |
+| `download` | Requires one bounded table. Exports CSV for the selected series and range when those filters apply. Includes Unit, Source and Attribution when available. |
+| `artifact` | Requires a usable visualization and permission to create an Artifact. Creates a private editable Data Artifact from the full bounded result table with its export context, including rows outside the current series or range. |
+| `source` | Opens a host-verified HTTPS destination for a signed-in user with current result access. |
+
+Set `attribution` to a single line of plain text up to 200 characters. Server supplies the trusted connector name in resolved `exportSource` and may supply the resolved table's `columnTypes` for eligible exports. Author column types on the collection columns.
+
+To open a specific resource, declare a `sourceLink` together with the `source` action. `host` is the exact approved HTTPS hostname. Use 1–12 `path` segments, each a literal or `{ field }` bound to one top-level result ID. Literal segments and string IDs start with an ASCII letter or digit and accept up to 128 ASCII letters, digits, underscores, hyphens and periods. An ID can also be a nonnegative safe integer. Supply unescaped path segments. Missing or invalid IDs hide Source for that result. Without a `sourceLink`, an eligible installed HTTP read opens the reviewed host's origin. Studio obtains the destination through an authorized Source request.
+
+Studio places up to two controls in the card header. **Refresh** gets its own button when eligible. With **Refresh** visible or hidden, Studio shows one eligible secondary control directly, including the **Switch view** picker, and groups two or more under **More**. Studio omits the secondary slot when empty and the whole control area when no controls are available. Range and series selectors stay in the card body. Declare the available views and requested actions in your package. Studio owns their placement and Server decides whether a request can run.
+
+Studio uses one muted, left-aligned footer. **Updated** comes from the Server-owned `cardHeader.updatedAt` and reports when the read succeeded. The provider supplies any data freshness information separately. Historical results with only `requestedAt` show **Requested**. Studio joins optional card metadata with a middle dot and retains the last successful time if refresh fails. Put supplemental text in `metadata` and leave the trusted read timestamp to Server.
+
+In an HTTP package, attach the card under `manifest.http.routes[operation].presentation.card`. For a native presentation override, use `manifest.presentations[operation].card`. Check the declaration with `workspace.connectorPackages.validate(proposal, samples)` and inspect a fictional result with `workspace.connectorPackages.preview(proposal, sample)`. Reviewing a sample, replaying a saved result and switching views make no provider calls.
 
 ## Find a Site
 
