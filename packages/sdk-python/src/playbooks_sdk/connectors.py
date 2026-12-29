@@ -35,6 +35,7 @@ class ConnectorCardVisualization(TypedDict):
     labelColumn: int
     valueColumn: int
     summary: Literal["last", "sum"]
+    showChange: NotRequired[Literal[False]]
     unit: NotRequired[str | ConnectorCardUnitBinding]
     goal: NotRequired[float]
     seriesColumn: NotRequired[int]

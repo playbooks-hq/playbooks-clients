@@ -103,7 +103,6 @@ export type ConnectorCardVisualization<Unit extends ConnectorCardUnit = Connecto
 	labelColumn: number;
 	valueColumn: number;
 	seriesColumn?: number;
-	summary: 'last' | 'sum';
 	/** Plain text up to 24 characters, or a result binding in the authored card. */
 	unit?: Unit;
 	/** Positive target, required for progress. */
@@ -114,7 +113,11 @@ export type ConnectorCardVisualization<Unit extends ConnectorCardUnit = Connecto
 	xAxis?: 'time' | 'category';
 	/** Positive safe integer milliseconds. Use with a time axis or automatic detection. */
 	gapAfterMs?: number;
-};
+} & (
+	| { summary: 'last' | 'sum'; showChange?: never }
+	/** Show the latest reported value without a percentage comparison to the first row. */
+	| { summary: 'last'; showChange: false }
+);
 
 export type ConnectorCardAction = 'refresh' | 'expand' | 'download' | 'artifact' | 'source';
 

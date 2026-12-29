@@ -144,6 +144,7 @@ test("visualization and action declarations travel with a read card through pack
     valueColumn: 1,
     seriesColumn: 2,
     summary: "last",
+    showChange: false,
     unit: { source: "result", field: "report", property: "currency" },
     goal: 100,
     ranges: [2, 5],
