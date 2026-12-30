@@ -213,7 +213,7 @@ class PluginPackageEntry(PluginPackageTarget):
 
 
 class PluginPackageInvocation(PluginPackageTarget):
-    """Supply both connectionId and revision for an authenticated operation."""
+    """Supply both connectionId and revision for Official HTTP and authenticated operations."""
 
     requestId: str
     operation: str

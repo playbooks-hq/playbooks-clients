@@ -386,7 +386,7 @@ export class PluginPackages {
 	> {
 		return (await this.#transport.request('/plugin-packages/receipts', 'GET', undefined, key ? { key } : {})).data;
 	}
-	/** Use the same package and connection pins for preview and confirmation. */
+	/** Official HTTP and authenticated operations require a connection pin. Keep both pins for confirmation. */
 	execute(input: PluginPackageInvocation & { confirmation?: undefined }): Promise<PluginPackagePreview>;
 	execute(input: PluginPackageInvocation & { confirmation: string }): Promise<PluginPackageReceipt>;
 	execute(input: PluginPackageInvocation): Promise<PluginPackagePreview | PluginPackageReceipt>;

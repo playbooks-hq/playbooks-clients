@@ -703,7 +703,7 @@ for (const operation of [
 	else if (operation === 'execute')
 		command.option(
 			'--data',
-			'Invocation JSON or - for stdin. Include the connection ID and revision for authenticated operations.',
+			'Invocation JSON or - for stdin. Include the connection ID and revision for Official HTTP and authenticated operations.',
 		);
 	else if (operation !== 'list') command.option('--data', 'JSON object or - for stdin.');
 	if (operation === 'submit' || operation === 'manage' || operation === 'execute')

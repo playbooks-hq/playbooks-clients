@@ -53,7 +53,7 @@ Use `workspace.pluginPackages` in TypeScript or `workspace.plugin_packages` in s
 
 Review the proposal preview and submit its exact digest. When installing, include the previous release UUID or `null` for a first install.
 
-Set up and manage named connections in Studio. For an authenticated operation, select the intended connection from the installed package's `connections` list. Send its `connectionId` and `revision` together with the package's `uuid` and `digest` in the execution request. Use the same fields in TypeScript, Python, and the CLI's `--data` JSON. Unauthenticated operations can omit both connection fields.
+Set up and manage named connections in Studio. Every Official HTTP package operation and every authenticated Community HTTP package operation needs a named connection. Select it from the installed package's `connections` list and send its `connectionId` and `revision` together with the package's `uuid` and `digest`. Use the same fields in TypeScript, Python, and the CLI's `--data` JSON. A Community package with reviewed authentication set to `none` can omit both connection fields.
 
 Call `execute` without confirmation to preview a write. Confirm only the reviewed request, keeping its request ID, inputs, and both pins. If the connection changed, select its current revision and review a fresh preview. If the outcome is uncertain, inspect receipts before retrying.
 
