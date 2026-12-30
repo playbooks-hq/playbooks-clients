@@ -3,7 +3,7 @@ import { action, identifier, listing } from 'src/resource.js';
 import type { Transport } from 'src/transport.js';
 import type { ListOptions } from 'src/types.js';
 
-export interface ConnectorListOptions extends ListOptions {
+export interface WorkspaceConnectionListOptions extends ListOptions {
 	purpose?: 'all' | 'integration' | 'service_provider';
 	serviceTarget?: string;
 }
@@ -30,22 +30,22 @@ export type ConversationBindingInput = {
 	resourceId: string;
 } & ({ bindingId?: never; bindingRevision?: never } | { bindingId: number; bindingRevision: number });
 
-export class Connectors {
+export class WorkspaceConnections {
 	readonly #transport: Transport;
 	constructor(transport: Transport) {
 		this.#transport = transport;
 	}
 
-	list(options?: ConnectorListOptions) {
-		return listing(this.#transport, '/connectors', options);
+	list(options?: WorkspaceConnectionListOptions) {
+		return listing(this.#transport, '/plugins', options);
 	}
 
-	shared(provider: CollaborativeProvider, workspaceConnectorId: number) {
+	shared(provider: CollaborativeProvider, workspaceConnectionId: number) {
 		if (!['slack', 'teams', 'discord'].includes(provider))
 			throw new PlaybooksError(422, 'Choose Slack, Microsoft Teams, or Discord.');
-		if (!Number.isSafeInteger(workspaceConnectorId) || workspaceConnectorId < 1)
-			throw new PlaybooksError(422, 'Choose a valid Workspace connector account.');
-		const account = `/connectors/${provider}/${identifier(workspaceConnectorId)}`;
+		if (!Number.isSafeInteger(workspaceConnectionId) || workspaceConnectionId < 1)
+			throw new PlaybooksError(422, 'Choose a valid Workspace Connection.');
+		const account = `/plugins/${provider}/${identifier(workspaceConnectionId)}`;
 		const bindings = `${account}/conversation-bindings`;
 		return {
 			listDestinations: () =>

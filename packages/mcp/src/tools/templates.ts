@@ -46,7 +46,7 @@ export const templatesTools: ToolDefinition[] = [
 	{
 		command: 'workspace chat template import',
 		description:
-			'Explicitly import selected Files, Designs, or Skills into an adopted Chat. Supply keys from setup, acknowledgment true, a stable idempotencyKey, and human confirmation. Connector and MCP setup remains separate.',
+			'Explicitly import selected Files, Designs, or Skills into an adopted Chat. Supply keys from setup, acknowledgment true, a stable idempotencyKey, and human confirmation. Plugin and MCP setup remains separate.',
 		toolset: 'templates',
 		readOnly: false,
 		destructive: true,

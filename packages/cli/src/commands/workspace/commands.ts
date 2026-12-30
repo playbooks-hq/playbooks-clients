@@ -15,7 +15,7 @@ const definitionFields = [
 	'designId',
 	'skillIds',
 	'fileIds',
-	'connectorIds',
+	'pluginIds',
 	'mcpIds',
 ];
 

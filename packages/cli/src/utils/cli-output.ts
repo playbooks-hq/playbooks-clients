@@ -54,10 +54,10 @@ export const output = (response: any, options: any) => {
 	if (options.json || !process.stdout.isTTY) return console.log(JSON.stringify(result, null, 2));
 	if (options.select) return console.log(JSON.stringify(result, null, 2));
 	if (Array.isArray(result.data)) {
-		if (options.commandTitle === 'workspace connector destinations' && result.meta)
+		if (options.commandTitle === 'workspace connection destinations' && result.meta)
 			console.log(displayFields(result.meta));
 		if (!result.data.length) console.log('No records.');
-		else if (options.commandTitle === 'workspace connector conversation-bindings')
+		else if (options.commandTitle === 'workspace connection conversation-bindings')
 			console.table(
 				result.data.map(({ id, revision, destination, resource }) => ({
 					id,
@@ -69,7 +69,7 @@ export const output = (response: any, options: any) => {
 					resourceId: terminalText(resource.id),
 				})),
 			);
-		else if (options.commandTitle?.startsWith('workspace connector-packages '))
+		else if (options.commandTitle?.startsWith('workspace plugin-packages '))
 			console.log(JSON.stringify(result.data, null, 2));
 		else if (result.data.some(record => record === null || typeof record !== 'object'))
 			console.log(JSON.stringify(result.data, null, 2));

@@ -1,21 +1,21 @@
 import { type KeyObject, sign } from "node:crypto";
 
 import {
-  connectorCards,
-  connectorPresentation,
-  type ConnectorProposal,
-  type ConnectorRoute,
+  pluginCards,
+  pluginPresentation,
+  type PluginProposal,
+  type PluginRoute,
 } from "@playbooks/sdk";
 
-export function connectorRevisions(
+export function pluginRevisions(
   publicKey: string,
-): [ConnectorProposal, ConnectorProposal] {
+): [PluginProposal, PluginProposal] {
   const host = "rooms.example.com";
-  const listRooms: ConnectorRoute = {
+  const listRooms: PluginRoute = {
     method: "GET",
     path: "/rooms",
     effect: "read",
-    presentation: connectorPresentation({
+    presentation: pluginPresentation({
       action: "List rooms",
       running: "Checking rooms",
       completed: "Checked rooms",
@@ -24,19 +24,19 @@ export function connectorRevisions(
         label: "Room list unavailable",
         recovery: "Check access to the room directory.",
       },
-      card: connectorCards.list(
+      card: pluginCards.list(
         { title: "Meeting rooms", fallback: "Room names are unavailable." },
         [{ label: "Room", value: { source: "result", field: "name" } }],
       ),
     }),
   };
 
-  const reserveRoom: ConnectorRoute = {
+  const reserveRoom: PluginRoute = {
     method: "POST",
     path: "/bookings",
     effect: "standard",
     fields: ["room", "note"],
-    presentation: connectorPresentation({
+    presentation: pluginPresentation({
       action: "Reserve room",
       running: "Reserving room",
       completed: "Reserved room",
@@ -45,7 +45,7 @@ export function connectorRevisions(
         label: "Reservation unavailable",
         recovery: "Check availability before trying again.",
       },
-      card: connectorCards.record(
+      card: pluginCards.record(
         { title: "Room reservation", fallback: "Review the room and note." },
         [
           { label: "Room", value: { source: "input", field: "room" } },
@@ -60,7 +60,7 @@ export function connectorRevisions(
     }),
   };
 
-  const first: ConnectorProposal = {
+  const first: PluginProposal = {
     kind: "package",
     manifest: {
       format: 1,
@@ -95,7 +95,7 @@ export function connectorRevisions(
   second.manifest.version = "2.0.0";
   second.manifest.operations = ["reserve_room", "find_rooms"];
   const { http, evidence } = second.manifest;
-  if (!http || !evidence) throw new Error("Expected HTTP connector evidence.");
+  if (!http || !evidence) throw new Error("Expected HTTP plugin evidence.");
   http.routes = {
     reserve_room: { ...reserveRoom, path: "/reservations" },
     find_rooms: { ...listRooms, path: "/availability" },
@@ -107,5 +107,5 @@ export function connectorRevisions(
   return [first, second];
 }
 
-export const signConnectorDigest = (privateKey: KeyObject, digest: string) =>
+export const signPluginDigest = (privateKey: KeyObject, digest: string) =>
   sign(null, Buffer.from(digest, "ascii"), privateKey).toString("base64url");

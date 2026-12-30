@@ -9,14 +9,14 @@ import httpx
 
 from playbooks_sdk import (
     AsyncPlaybooksSDK,
-    ConnectorCardCollectionTransform,
-    ConnectorProposal,
-    ConnectorReadCardOptions,
+    PluginCardCollectionTransform,
+    PluginProposal,
+    PluginReadCardOptions,
     PlaybooksError,
     PlaybooksSDK,
 )
 
-card_options: ConnectorReadCardOptions = {
+card_options: PluginReadCardOptions = {
     "visualization": {
         "views": ["bar", "table"],
         "labelColumn": 0,
@@ -32,7 +32,7 @@ card_options: ConnectorReadCardOptions = {
     "attribution": "Daily totals from the shipping desk.",
     "sourceLink": {"host": "packing.example", "path": ["reports", {"field": "reportId"}]},
 }
-packing_transform: ConnectorCardCollectionTransform = {
+packing_transform: PluginCardCollectionTransform = {
     "rows": "parallel",
     "cells": [{"column": 0, "kind": "unixTime", "unit": "seconds"}],
     "sort": {"column": 0, "direction": "asc"},
@@ -59,7 +59,7 @@ packing_card = {
     ],
     **card_options,
 }
-proposal: ConnectorProposal = {
+proposal: PluginProposal = {
     "kind": "package",
     "manifest": {
         "format": 1,
@@ -130,7 +130,32 @@ validation = {
 submission = {"proposal": proposal, "digest": "reviewed", "signature": "signed"}
 target = {"uuid": "package-one", "digest": "reviewed"}
 install = {**target, "action": "install", "previous": None}
-preview = {**target, **sample, "requestId": "request-one"}
+connection = {
+    "connectionId": "18c38157-2330-4db6-a404-ddc1114f7ae5",
+    "revision": "fa0fc982-4fea-428e-8998-2500d2008dd9",
+    "name": "Packing reports",
+    "chat": False,
+}
+installed = {
+    **target,
+    "key": "calendar",
+    "state": "published",
+    "installed": True,
+    "connections": [connection],
+    "previous": target["uuid"],
+    "eligible": True,
+    "changed": [],
+    "added": [],
+    "removed": [],
+    "mine": False,
+}
+preview = {
+    **target,
+    **sample,
+    "requestId": "request-one",
+    "connectionId": connection["connectionId"],
+    "revision": connection["revision"],
+}
 confirmed = {**preview, "confirmation": "exact-preview"}
 change = {
     "action": "update",
@@ -151,7 +176,9 @@ def handle(request):
     requests.append((request.method, request.url.raw_path.decode(), body))
     if request.method == "DELETE":
         return httpx.Response(204)
-    if request.url.path == "/connector-packages/preview" and body.get("validate"):
+    if request.url.path == "/plugin-packages" and request.method == "GET":
+        data = [installed]
+    elif request.url.path == "/plugin-packages/preview" and body.get("validate"):
         data = validation
         if body.get("samples"):
             data = {
@@ -168,7 +195,7 @@ def handle(request):
                     }
                 ],
             }
-    elif request.url.path == "/connector-packages/preview" and body.get("sample"):
+    elif request.url.path == "/plugin-packages/preview" and body.get("sample"):
         data = {"sample": {**preview_sample, "card": resolved_card}}
     elif request.url.path.endswith("/verify"):
         data = {"verified": False, "tasks": {"verification": {"type": "TXT"}}}
@@ -187,13 +214,13 @@ async def resolve(value):
 
 async def exercise(client):
     workspace = client.workspaces.reference("workspace-one")
-    await resolve(workspace.connectors.list(purpose="service_provider"))
-    await resolve(workspace.connectors.list(service_target="operator.channels"))
-    account = workspace.connectors.shared("slack", 12)
+    await resolve(workspace.connections.list(purpose="service_provider"))
+    await resolve(workspace.connections.list(service_target="operator.channels"))
+    account = workspace.connections.shared("slack", 12)
     await resolve(account.remove_conversation_binding(17, 4))
-    packages = workspace.connector_packages
+    packages = workspace.plugin_packages
     assert await resolve(packages.sources("calendar")) == [{"id": 12}]
-    assert await resolve(packages.list()) == [{"id": 12}]
+    assert await resolve(packages.list()) == [installed]
     assert (await resolve(packages.preview(proposal)))["digest"] == "reviewed"
     response = await resolve(packages.preview(proposal, preview_sample))
     assert response["sample"]["card"] == resolved_card
@@ -247,35 +274,35 @@ asyncio.run(main())
 assert (
     requests
     == [
-        ("GET", "/connectors?purpose=service_provider", None),
-        ("GET", "/connectors?serviceTarget=operator.channels", None),
+        ("GET", "/plugins?purpose=service_provider", None),
+        ("GET", "/plugins?serviceTarget=operator.channels", None),
         (
             "DELETE",
-            "/connectors/slack/12/conversation-bindings/17?bindingRevision=4",
+            "/plugins/slack/12/conversation-bindings/17?bindingRevision=4",
             None,
         ),
-        ("GET", "/connector-packages/sources?key=calendar", None),
-        ("GET", "/connector-packages", None),
-        ("POST", "/connector-packages/preview", proposal),
+        ("GET", "/plugin-packages/sources?key=calendar", None),
+        ("GET", "/plugin-packages", None),
+        ("POST", "/plugin-packages/preview", proposal),
         (
             "POST",
-            "/connector-packages/preview",
+            "/plugin-packages/preview",
             {"proposal": proposal, "sample": preview_sample},
         ),
-        ("POST", "/connector-packages/preview", {"validate": True, "proposal": proposal}),
+        ("POST", "/plugin-packages/preview", {"validate": True, "proposal": proposal}),
         *[
             (
                 "POST",
-                "/connector-packages/preview",
+                "/plugin-packages/preview",
                 {"validate": True, "proposal": proposal, "samples": [sample] * count},
             )
             for count in (1, 2)
         ],
-        ("POST", "/connector-packages/submit", submission),
-        ("POST", "/connector-packages/manage", install),
-        ("POST", "/connector-packages/execute", preview),
-        ("POST", "/connector-packages/execute", confirmed),
-        ("GET", "/connector-packages/receipts?key=calendar", None),
+        ("POST", "/plugin-packages/submit", submission),
+        ("POST", "/plugin-packages/manage", install),
+        ("POST", "/plugin-packages/execute", preview),
+        ("POST", "/plugin-packages/execute", confirmed),
+        ("GET", "/plugin-packages/receipts?key=calendar", None),
         ("POST", "/domains/domain-one/verify", {}),
         (
             "GET",

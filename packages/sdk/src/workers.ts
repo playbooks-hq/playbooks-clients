@@ -9,7 +9,7 @@ export interface WorkerConfiguration {
 	modelId?: number | null;
 	deliveryMode?: 'busy' | 'queue' | 'steer';
 	skillIds?: number[];
-	resourceSelection?: { fileIds?: number[]; mcpIds?: number[]; connectorIds?: number[] };
+	resourceSelection?: { fileIds?: number[]; mcpIds?: number[]; pluginIds?: number[] };
 	agentScope?: {
 		enabledTools: string[];
 		resources: { kind: 'skill' | 'design' | 'file'; resourceId: string }[];

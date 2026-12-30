@@ -6,7 +6,7 @@ import { sdkEnvelope } from 'src/utils/sdk-output';
 export const updateProjectResources = async (options: any) => {
 	const context = await projectContext(options);
 	const target = JSON.stringify({ workspace: context.workspaceUuid, project: context.projectResource.uuid });
-	const data = await input(options, ['revision', 'designId', 'workspaceConnectorIds']);
+	const data = await input(options, ['revision', 'designId', 'workspaceConnectionIds']);
 	const response = sdkEnvelope(await context.projectResource.resources.update(data));
 	assertOperationSucceeded(response, target);
 	return response;

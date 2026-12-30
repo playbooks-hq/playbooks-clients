@@ -2,7 +2,7 @@
 
 Use `@playbooks/sdk` in a Node.js backend or script to manage Playbooks from your own application. List Projects, update an event guide or ask an Operator to review your work.
 
-[Quick start](#quick-start) · [Projects](#find-or-create-a-project) · [Files](#update-an-event-guide) · [Artifacts](#edit-a-document) · [Operators](#ask-an-operator) · [Connector cards](#visualize-a-connector-read) · [Sites](#find-a-site) · [Troubleshooting](#troubleshooting)
+[Quick start](#quick-start) · [Projects](#find-or-create-a-project) · [Files](#update-an-event-guide) · [Artifacts](#edit-a-document) · [Operators](#ask-an-operator) · [Plugin cards](#visualize-a-plugin-read) · [Sites](#find-a-site) · [Troubleshooting](#troubleshooting)
 
 ## Installation
 
@@ -159,14 +159,14 @@ console.log(message.id, message.status, message.latestRun?.id);
 
 A message may queue or need clarification. [Inspect and follow the selected run](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/operators.md) to verify completion. Disconnecting leaves accepted work running.
 
-## Visualize a connector read
+## Visualize a plugin read
 
 Set optional `visualization` and `actions` fields on a version-one read card. This example charts daily packing totals from a `totals` object with parallel `day` and `count` arrays.
 
 ```ts
-import { connectorCards } from '@playbooks/sdk';
+import { pluginCards } from '@playbooks/sdk';
 
-const card = connectorCards.custom({
+const card = pluginCards.custom({
   title: 'Packing totals',
   fallback: 'Packing totals are unavailable.',
   attribution: 'Daily totals from the warehouse packing log.',
@@ -232,7 +232,7 @@ Declare only distinct actions that fit the card. Studio checks the current resul
 | `artifact` | Requires a usable visualization and permission to create an Artifact. Creates a private editable Data Artifact from the full bounded result table with its export context, including rows outside the current series or range. |
 | `source` | Opens a host-verified HTTPS destination for a signed-in user with current result access. |
 
-Set `attribution` to a single line of plain text up to 200 characters. Server supplies the trusted connector name in resolved `exportSource` and may supply the resolved table's `columnTypes` for eligible exports. Author column types on the collection columns.
+Set `attribution` to a single line of plain text up to 200 characters. Server supplies the trusted plugin name in resolved `exportSource` and may supply the resolved table's `columnTypes` for eligible exports. Author column types on the collection columns.
 
 To open a specific resource, declare a `sourceLink` together with the `source` action. `host` is the exact approved HTTPS hostname. Use 1–12 `path` segments, each a literal or `{ field }` bound to one top-level result ID. Literal segments and string IDs start with an ASCII letter or digit and accept up to 128 ASCII letters, digits, underscores, hyphens and periods. An ID can also be a nonnegative safe integer. Supply unescaped path segments. Missing or invalid IDs hide Source for that result. Without a `sourceLink`, an eligible installed HTTP read opens the reviewed host's origin. Studio obtains the destination through an authorized Source request.
 
@@ -240,7 +240,7 @@ Studio places up to two controls in the card header. **Refresh** gets its own bu
 
 Studio uses one muted, left-aligned footer. **Updated** comes from the Server-owned `cardHeader.updatedAt` and reports when the read succeeded. The provider supplies any data freshness information separately. Historical results with only `requestedAt` show **Requested**. Studio joins optional card metadata with a middle dot and retains the last successful time if refresh fails. Put supplemental text in `metadata` and leave the trusted read timestamp to Server.
 
-In an HTTP package, attach the card under `manifest.http.routes[operation].presentation.card`. For a native presentation override, use `manifest.presentations[operation].card`. Check the declaration with `workspace.connectorPackages.validate(proposal, samples)` and inspect a fictional result with `workspace.connectorPackages.preview(proposal, sample)`. Reviewing a sample, replaying a saved result and switching views make no provider calls.
+In an HTTP package, attach the card under `manifest.http.routes[operation].presentation.card`. For a native presentation override, use `manifest.presentations[operation].card`. Check the declaration with `workspace.pluginPackages.validate(proposal, samples)` and inspect a fictional result with `workspace.pluginPackages.preview(proposal, sample)`. Reviewing a sample, replaying a saved result and switching views make no provider calls.
 
 ## Find a Site
 
@@ -250,6 +250,27 @@ for (const site of sites.data) console.log(site.name, site.uuid);
 ```
 
 The Project holds development source. The Site owns production. [Review and release a revision](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/projects-and-sites.md) with `site.preflight()` and `site.releases.create()`.
+
+### Call a reviewed Plugin operation
+
+Use the Site Runtime SDK in server-side application code after authorizing the visitor's action. Use the runtime gateway URL and key provisioned for the current environment. Assign and configure each Plugin for Project Preview and Site Production separately, and use release preflight to check the production dependencies.
+
+```ts
+import { createSiteRuntime } from '@playbooks/sdk';
+
+const runtime = createSiteRuntime({
+  url: process.env.PLAYBOOKS_CONNECTORS_URL!,
+  key: process.env.PLAYBOOKS_CONNECTORS_KEY!,
+});
+
+const { properties, count, requestId } = await runtime.run(
+  'data-attom',
+  'lookup_property',
+  { address1: '100 Main St', address2: 'Sampletown, MA 01000' },
+);
+```
+
+`run` supports reviewed reads with typed inputs and results. Use `get_property_profile` with an `attomId` for a selected ATTOM property. With a CoinGecko assignment, use `runtime.run('data-coingecko', 'search_coins', { query: 'Bitcoin' })`. Pass `{ signal }` as the fourth argument to cancel a request. The gateway checks the current assignment on every call. Keep the runtime key in the backend and retain the returned `requestId` for support and reconciliation. The Calendar, n8n and Attio convenience methods continue to use their existing operation contracts.
 
 ## Troubleshooting
 

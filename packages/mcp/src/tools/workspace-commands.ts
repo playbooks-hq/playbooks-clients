@@ -15,7 +15,7 @@ const configuration = {
 	designId: z.string().nullable().optional(),
 	skillIds: z.array(z.string()).optional(),
 	fileIds: z.array(z.string()).optional(),
-	connectorIds: z.array(z.string()).optional(),
+	pluginIds: z.array(z.string()).optional(),
 	mcpIds: z.array(z.string()).optional(),
 };
 const definitionInput = z.strictObject({

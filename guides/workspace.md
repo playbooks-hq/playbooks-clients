@@ -31,27 +31,31 @@ For Workspace membership changes, review `workspace.members.governance(memberId)
 
 ## Manage shared messaging destinations
 
-Connect Slack, Microsoft Teams, or Discord and link your provider identity in Studio. With Workspace Connector management access, you can then list eligible destinations and manage their bindings to authorized Chats and Projects. Use a Workspace-wide developer key with `connectors.read` for account discovery and `connectors.manage` for destinations and bindings.
+Connect Slack, Microsoft Teams, or Discord and link your provider identity in Studio. With Workspace Connection management access, you can then list eligible destinations and manage their bindings to authorized Chats and Projects. Use a Workspace-wide developer key with `plugins.read` for account discovery and `plugins.manage` for destinations and bindings.
 
 ```sh
-playbooks workspace connectors --workspace "$WORKSPACE_ID" --service-target operator.channels
-playbooks workspace connector destinations --workspace "$WORKSPACE_ID" --provider slack --account "$ACCOUNT_ID"
-playbooks workspace connector conversation-bindings --workspace "$WORKSPACE_ID" --provider slack --account "$ACCOUNT_ID"
+playbooks workspace connections --workspace "$WORKSPACE_ID" --service-target operator.channels
+playbooks workspace connection destinations --workspace "$WORKSPACE_ID" --provider slack --account "$ACCOUNT_ID"
+playbooks workspace connection conversation-bindings --workspace "$WORKSPACE_ID" --provider slack --account "$ACCOUNT_ID"
 ```
 
-Choose the account ID from the first command. Without a filter, the list shows integrations. Use `--purpose service_provider` for all service accounts or `--purpose all` for both kinds. In TypeScript, call `workspace.connectors.list({ serviceTarget: "operator.channels" })`. In Python, use `workspace.connectors.list(service_target="operator.channels")`.
+Choose the account ID from the first command. Without a filter, the list shows integrations. Use `--purpose service_provider` for all service accounts or `--purpose all` for both kinds. In TypeScript, call `workspace.connections.list({ serviceTarget: "operator.channels" })`. In Python, use `workspace.connections.list(service_target="operator.channels")`.
 
-The TypeScript SDK exposes these operations through `workspace.connectors.shared("slack", accountId)`. The Python SDK exposes the same account through `workspace.connectors.shared("slack", account_id)` in both clients. The MCP Workspace tools use the same CLI operations.
+The TypeScript SDK exposes these operations through `workspace.connections.shared("slack", accountId)`. The Python SDK exposes the same account through `workspace.connections.shared("slack", account_id)` in both clients. The MCP Workspace tools use the same CLI operations.
 
 To move or disconnect a binding, inspect its current ID and revision first. If a change fails with a revision conflict or the response is lost, read the current bindings before resubmitting.
 
-For a known Workspace UUID, use `client.workspaces.reference(uuid)` in either SDK to avoid fetching Workspace metadata. The CLI also uses this approach for Commands, Connectors, Chat schedules, domains and Sites. Each operation still requires its own permissions.
+For a known Workspace UUID, use `client.workspaces.reference(uuid)` in either SDK to avoid fetching Workspace metadata. The CLI also uses this approach for Commands, Connections, Chat schedules, domains and Sites. Each operation still requires its own permissions.
 
-## Review a Connector package
+## Review a Plugin package
 
-Use `workspace.connectorPackages` in TypeScript or `workspace.connector_packages` in synchronous and asynchronous Python. Both expose `sources`, `list`, `preview`, `submit`, `manage`, `execute` and `receipts`. In the CLI, start with `playbooks workspace connector-packages sources --workspace W --key KEY`.
+Use `workspace.pluginPackages` in TypeScript or `workspace.plugin_packages` in synchronous and asynchronous Python. Both expose `sources`, `list`, `preview`, `submit`, `manage`, `execute` and `receipts`. In the CLI, start with `playbooks workspace plugin-packages sources --workspace W --key KEY`.
 
-Review the proposal preview and submit its exact digest. When installing, include the previous digest or `null` for a first install. Call `execute` without confirmation to preview the operation. Confirm only the reviewed request, keeping its request ID and inputs. If the outcome is uncertain, inspect receipts before retrying.
+Review the proposal preview and submit its exact digest. When installing, include the previous release UUID or `null` for a first install.
+
+Set up and manage named connections in Studio. For an authenticated operation, select the intended connection from the installed package's `connections` list. Send its `connectionId` and `revision` together with the package's `uuid` and `digest` in the execution request. Use the same fields in TypeScript, Python, and the CLI's `--data` JSON. Unauthenticated operations can omit both connection fields.
+
+Call `execute` without confirmation to preview a write. Confirm only the reviewed request, keeping its request ID, inputs, and both pins. If the connection changed, select its current revision and review a fresh preview. If the outcome is uncertain, inspect receipts before retrying.
 
 ## Check the Inbox
 
@@ -95,7 +99,7 @@ Use `client.templates.list` with `kind` set to `all` to include Artifact, Site a
 
 For a previously adopted Chat, inspect `workspace chat template setup --chat C`. Use `workspace chat template item` to review each immutable File, Design or Skill. In the SDKs, use `templateSetup` and `templateSetupItem` or Python's `template_setup` and `template_setup_item` on `workspace.chats`.
 
-Import only reviewed package keys. Send `category`, `keys`, `acknowledgment: true` and a stable `idempotencyKey`. Use the same key after an uncertain response. Import installs resources in the Workspace. Chat assignment and Connector and MCP setup are separate steps.
+Import only reviewed package keys. Send `category`, `keys`, `acknowledgment: true` and a stable `idempotencyKey`. Use the same key after an uncertain response. Import installs resources in the Workspace. Chat assignment and Plugin and MCP setup are separate steps.
 
 For owned listings, use `workspace.templates` or the `templates` MCP group. The CLI calls the unarchive action `workspace template restore`. Inspect listing versions and permissions before changing availability.
 

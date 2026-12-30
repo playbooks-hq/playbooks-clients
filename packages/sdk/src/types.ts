@@ -153,7 +153,7 @@ export interface SettingsInput {
 	permissions?: 'autonomous' | 'critical' | 'all';
 	opinionPolicy?: string;
 	inferenceProviderMode?: string;
-	inferenceProjectConnectorId?: number | null;
+	inferenceProjectPluginId?: number | null;
 	revision?: string;
 }
 export interface CommandReference {
@@ -170,7 +170,7 @@ interface CommandConfiguration {
 	designId: string | null;
 	skillIds: string[];
 	fileIds: string[];
-	connectorIds: string[];
+	pluginIds: string[];
 	mcpIds: string[];
 }
 export interface CommandCreate extends Partial<CommandConfiguration> {
@@ -196,7 +196,7 @@ export interface CommandDefinition {
 		design?: CommandDefinitionReference;
 		skills?: CommandDefinitionReference[];
 		files?: CommandDefinitionReference[];
-		connectors?: CommandDefinitionReference[];
+		plugins?: CommandDefinitionReference[];
 		mcps?: CommandDefinitionReference[];
 	};
 }
@@ -207,7 +207,7 @@ export interface CommandDefinitionInput {
 export interface CommandDefinitionValidation {
 	valid: boolean;
 	issues: { path: string; message: string }[];
-	requirements: (CommandDefinitionReference & { type: 'model' | 'design' | 'skill' | 'file' | 'connector' | 'mcp' })[];
+	requirements: (CommandDefinitionReference & { type: 'model' | 'design' | 'skill' | 'file' | 'plugin' | 'mcp' })[];
 }
 export interface CommandData extends CommandReference, CommandConfiguration {
 	name: string;
@@ -358,7 +358,7 @@ export interface SourceInput {
 	provider?: string;
 	githubInstallationId?: number;
 	githubRepositoryId?: number;
-	workspaceConnectorId?: number;
+	workspaceConnectionId?: number;
 	workspace?: string;
 	repository?: string;
 	repositoryId?: Identifier;
@@ -376,7 +376,7 @@ export type OwnedTemplateKind = TemplateKind | 'chat' | 'project';
 
 export interface TemplateSetupRequirement {
 	targetKey?: string;
-	kind?: 'connector' | 'mcp' | 'browser' | 'channel' | (string & {});
+	kind?: 'plugin' | 'mcp' | 'browser' | 'channel' | (string & {});
 	key?: string;
 	name?: string;
 	requiresSetup?: boolean;
@@ -397,7 +397,7 @@ export interface TemplatePackageItem {
 	requiresSetup?: boolean;
 	setupVariables?: string[];
 	missingDependencies?: Array<string | { name?: string; key?: string }>;
-	connectorSetup?: Array<string | { name?: string; key?: string }>;
+	pluginSetup?: Array<string | { name?: string; key?: string }>;
 }
 
 /** Safe inventory only; package bytes and account credentials are never returned here. */
@@ -420,7 +420,7 @@ export interface TemplatePackageSummary {
 	runtimes?: TemplatePackageItem[];
 	skills?: TemplatePackageItem[];
 	designs?: TemplatePackageItem[];
-	connectors?: TemplatePackageItem[];
+	plugins?: TemplatePackageItem[];
 	mcps?: TemplatePackageItem[];
 	scheduleInventory?: TemplatePackageItem[];
 	workerInventory?: TemplatePackageItem[];
@@ -595,7 +595,7 @@ export interface ChatTemplateSetup {
 		files: Array<{ key: string; name: string; checksum: string; size?: number; imported: boolean }>;
 		designs: Array<{ key: string; name: string; checksum: string; size?: number; imported: boolean }>;
 		skills: Array<{ key: string; name: string; checksum: string; size?: number; imported: boolean }>;
-		connectors: Array<{
+		plugins: Array<{
 			key: string;
 			name: string;
 			operations: string[];
@@ -682,7 +682,7 @@ export interface ManagedAgentDefinitionInput {
 		mcpApprovals?: ProjectAgentMcpApproval[];
 	};
 	bindingRequirements?: string[];
-	bindings?: Array<{ capability: string; connectorId: number }>;
+	bindings?: Array<{ capability: string; pluginId: number }>;
 	enabled?: boolean;
 }
 export interface ProjectAgentCreate extends ManagedAgentDefinitionInput {

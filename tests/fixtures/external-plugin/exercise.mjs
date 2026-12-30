@@ -4,19 +4,17 @@ import { generateKeyPairSync, verify } from "node:crypto";
 
 import { PlaybooksError, PlaybooksSDK } from "@playbooks/sdk";
 
-import { connectorRevisions, signConnectorDigest } from "./revisions.mts";
+import { pluginRevisions, signPluginDigest } from "./revisions.mts";
 
 const origin = "https://platform.example";
 const workspace = "external-fixture";
 const token = "synthetic-workspace-token";
 const { privateKey, publicKey } = generateKeyPairSync("ed25519");
-const [first, second] = connectorRevisions(
-  publicKey.export({ format: "jwk" }).x,
-);
+const [first, second] = pluginRevisions(publicKey.export({ format: "jwk" }).x);
 const packages = new PlaybooksSDK({
   baseUrl: origin,
   apiKey: token,
-}).workspaces.reference(workspace).connectorPackages;
+}).workspaces.reference(workspace).pluginPackages;
 
 // Stub at the transport boundary. The response bodies are scripted to test
 // public client interoperability, not Server policy or provider execution.
@@ -34,7 +32,7 @@ function respond(expected, url, request) {
 }
 function exchange(path, body, data, status = 200) {
   return {
-    url: origin + "/connector-packages" + path,
+    url: origin + "/plugin-packages" + path,
     method: body === null ? "GET" : "POST",
     workspace,
     token,
@@ -66,7 +64,7 @@ const cli = (operation, expected, args = [], input = expected.body) => {
       "data:text/javascript," + encodeURIComponent(preload),
       process.argv[2],
       "workspace",
-      "connector-packages",
+      "plugin-packages",
       operation,
       "--workspace",
       workspace,
@@ -173,7 +171,7 @@ for (const [index, proposal] of [first, second].entries()) {
   );
   assert.deepEqual(result, preview);
   assert.equal(result.digest, validation.digest);
-  const signature = signConnectorDigest(privateKey, result.digest);
+  const signature = signPluginDigest(privateKey, result.digest);
   assert(
     verify(
       null,
@@ -221,9 +219,37 @@ await assert.rejects(
 );
 
 const [original, upgrade] = signed;
+const connection = {
+  connectionId: "18c38157-2330-4db6-a404-ddc1114f7ae5",
+  revision: "fa0fc982-4fea-428e-8998-2500d2008dd9",
+  name: "Room booking",
+  chat: false,
+};
+const installed = [
+  {
+    uuid: "release-2",
+    digest: upgrade.digest,
+    key: second.manifest.key,
+    state: "published",
+    installed: true,
+    connections: [connection],
+    previous: "release-2",
+    eligible: true,
+    changed: [],
+    added: [],
+    removed: [],
+    mine: false,
+  },
+];
+const listing = exchange("", null, installed);
+assert.deepEqual(await sdk(listing, () => packages.list()), installed);
+cli("list", listing);
+
 const request = {
   uuid: "release-2",
   digest: upgrade.digest,
+  connectionId: connection.connectionId,
+  revision: connection.revision,
   operation: "reserve_room",
   requestId: "fixture-reservation",
   input: inputs,
@@ -236,9 +262,14 @@ const execution = {
   key: second.manifest.key,
   version: second.manifest.version,
 };
+const connectionEvidence = {
+  connectionId: connection.connectionId,
+  revision: connection.revision,
+  connectionName: connection.name,
+};
 const draft = {
   version: 1,
-  kind: "connector",
+  kind: "plugin",
   revision: "fixture-review-revision",
   title: "Room reservation",
   question: "Reserve this room?",
@@ -250,6 +281,7 @@ const draft = {
 };
 const review = {
   ...execution,
+  ...connectionEvidence,
   preview: {
     host: second.manifest.http.host,
     method: "POST",
@@ -266,6 +298,7 @@ assert.deepEqual(
   ),
   review,
 );
+cli("execute", exchange("/execute", request, review), ["--yes"]);
 const staleConfirmation = {
   ...request,
   confirmation: "old-fixture-confirmation",
@@ -283,6 +316,7 @@ await assert.rejects(
 const confirmed = { ...request, confirmation: review.preview.confirmation };
 const receipt = {
   ...execution,
+  ...connectionEvidence,
   state: "acknowledged",
   result: { booked: true },
   card: inertCard,
@@ -293,6 +327,7 @@ assert.deepEqual(
   ),
   receipt,
 );
+cli("execute", exchange("/execute", confirmed, receipt), ["--yes"]);
 
 const history = [
   {

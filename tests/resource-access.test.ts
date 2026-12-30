@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  connectorMatrixPreview,
-  connectorPresentation,
   PlaybooksSDK,
+  pluginMatrixPreview,
+  pluginPresentation,
 } from "../packages/sdk/dist/index.js";
 
 test("Artifact clients preserve editor kind, public origin, and export selection", async (t) => {
@@ -201,7 +201,7 @@ test("Command definition CLI and MCP schemas expose the reviewed operations", as
     HOME: directory,
     TMPDIR: directory,
   };
-  const mcp = new MCP(config, ["--toolsets", "workspace"], environment);
+  const mcp = new MCP(config, ["--toolsets", "workspace,project"], environment);
   try {
     for (const [operation, flags] of Object.entries({
       validate: ["--workspace", "--data"],
@@ -233,14 +233,23 @@ test("Command definition CLI and MCP schemas expose the reviewed operations", as
     const exported = tools.find(
       (tool: any) => tool.name === "playbooks_workspace_command_export",
     );
-    const connectors = tools.find(
-      (tool: any) => tool.name === "playbooks_workspace_connectors",
+    const connections = tools.find(
+      (tool: any) => tool.name === "playbooks_workspace_connections",
     );
+    const destinations = tools.find(
+      (tool: any) =>
+        tool.name === "playbooks_workspace_connection_destinations",
+    );
+    const projectPlugins = tools.find(
+      (tool: any) => tool.name === "playbooks_project_plugins",
+    );
+    assert(destinations?.inputSchema.required.includes("account"));
+    assert(projectPlugins);
     const verify = tools.find(
       (tool: any) => tool.name === "playbooks_workspace_domain_verify",
     );
-    assert(connectors.inputSchema.properties.serviceTarget);
-    assert(connectors.inputSchema.properties.purpose);
+    assert(connections.inputSchema.properties.serviceTarget);
+    assert(connections.inputSchema.properties.purpose);
     assert(verify.inputSchema.required.includes("domain"));
     assert(verify.inputSchema.required.includes("workspace"));
     assert.equal(verify.annotations.readOnlyHint, false);
@@ -273,8 +282,8 @@ test("Python sync and async clients preserve Command definitions and bindings", 
   assert.equal(check.status, 0, check.error?.message || check.stderr);
 });
 
-test("Connector presentations keep device layout and identity under host control", () => {
-  const read = connectorPresentation({
+test("Plugin presentations keep device layout and identity under host control", () => {
+  const read = pluginPresentation({
     action: "read the current message",
     running: "Reading Vestaboard message",
     completed: "Read Vestaboard message",
@@ -283,7 +292,7 @@ test("Connector presentations keep device layout and identity under host control
       label: "Couldn’t read the message",
       recovery: "Check board access.",
     },
-    card: connectorMatrixPreview({
+    card: pluginMatrixPreview({
       title: "Current message",
       fallback: "Layout unavailable.",
     }),
@@ -291,27 +300,25 @@ test("Connector presentations keep device layout and identity under host control
   assert.deepEqual(read.card.blocks, [{ kind: "matrix", field: "lines" }]);
   assert.deepEqual(read.card.metadata, { source: "result", field: "label" });
   assert.throws(
-    () => connectorPresentation({ ...read, cardRole: "result" }),
+    () => pluginPresentation({ ...read, cardRole: "result" }),
     /placement/,
   );
   assert.throws(
     () =>
-      connectorPresentation({
+      pluginPresentation({
         ...read,
         card: { ...read.card, cardRole: "evidence" },
       }),
     /placement/,
   );
   assert.throws(() =>
-    connectorPresentation({ ...read, completed: "Used a tool" }),
+    pluginPresentation({ ...read, completed: "Used a tool" }),
   );
   assert.throws(() =>
-    connectorPresentation({
+    pluginPresentation({
       ...read,
       failure: { ...read.failure, recovery: " " },
     }),
   );
-  assert.throws(() =>
-    connectorPresentation({ ...read, running: read.completed }),
-  );
+  assert.throws(() => pluginPresentation({ ...read, running: read.completed }));
 });

@@ -168,7 +168,7 @@ export const createConnection = async (options: any) =>
 	sdkEnvelope(
 		await (
 			await siteContext(options)
-		).site.connections.create(await input(options, ['connectorId', 'workspaceConnectorId', 'profile'])),
+		).site.connections.create(await input(options, ['pluginId', 'workspaceConnectionId', 'profile'])),
 	);
 export const updateConnection = async (options: any) =>
 	sdkEnvelope(
@@ -268,7 +268,7 @@ export const setMap = async (options: any) =>
 			await siteContext(options)
 		).site.maps.set(
 			identifier(options.capability, '--capability'),
-			await input(options, ['provider', 'projectConnectorId', 'expectedConfigRevision']),
+			await input(options, ['provider', 'projectPluginId', 'expectedConfigRevision']),
 		),
 	);
 export const listTables = async (options: any) =>
@@ -412,7 +412,7 @@ export const setMonitoringConfig = async (options: any) =>
 		await (
 			await siteContext(options)
 		).site.monitoringData.configure(
-			await input(options, ['provider', 'framework', 'projectConnectorId', 'expectedConfigRevision']),
+			await input(options, ['provider', 'framework', 'projectPluginId', 'expectedConfigRevision']),
 		),
 	);
 export const synchronizeMonitoring = async (options: any) =>

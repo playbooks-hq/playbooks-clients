@@ -1,9 +1,9 @@
-import type { ConnectorCard, ConnectorComposer, ConnectorReview, ConnectorSourceCard } from 'src/connector-cards.js';
 import { PlaybooksError } from 'src/error.js';
+import type { PluginCard, PluginComposer, PluginReview, PluginSourceCard } from 'src/plugin-cards.js';
 import type { Transport } from 'src/transport.js';
 
-export type ConnectorPublisher = { organization: string; domain: string; support: string; publicKey: string };
-export type ConnectorEncodedGrid = {
+export type PluginPublisher = { organization: string; domain: string; support: string; publicKey: string };
+export type PluginEncodedGrid = {
 	read: string;
 	preview: string;
 	publish: string;
@@ -25,7 +25,7 @@ export type ConnectorEncodedGrid = {
 		created: string;
 	};
 };
-export type ConnectorPresentation = {
+export type PluginPresentation = {
 	action?: string;
 	detail?: string;
 	failure?: { label: string; recovery: string };
@@ -34,13 +34,13 @@ export type ConnectorPresentation = {
 	icon: 'plug' | 'calendar' | 'file-lines' | 'database' | 'magnifying-glass' | 'box';
 	group?: { noun: string; verb: 'Read' | 'Checked' | 'Reviewed'; fields: string[] };
 	grouping?: never;
-} & ({ card?: never; composer?: never } | { card: ConnectorCard; composer?: ConnectorComposer });
+} & ({ card?: never; composer?: never } | { card: PluginCard; composer?: PluginComposer });
 /**
  * Author one reusable preview. The host supplies identity and time, and the
  * Operator chooses result or supporting evidence separately on each read.
  */
-export function connectorPresentation<
-	T extends ConnectorPresentation & {
+export function pluginPresentation<
+	T extends PluginPresentation & {
 		action: string;
 		failure: { label: string; recovery: string };
 	},
@@ -71,7 +71,7 @@ export function connectorPresentation<
 }
 
 /** Bind a signed Community HTTP write target to rows from a prior GET in installed Chat. */
-export type ConnectorResourceChoice = {
+export type PluginResourceChoice = {
 	version: 1;
 	/** Target input on the write. Leave this field out of the static Composer fields. */
 	field: string;
@@ -83,19 +83,19 @@ export type ConnectorResourceChoice = {
 };
 
 /** Describe the source of the options. Server checks access and resolves the current target. */
-export function connectorResourceChoice(choice: Omit<ConnectorResourceChoice, 'version'>): ConnectorResourceChoice {
+export function pluginResourceChoice(choice: Omit<PluginResourceChoice, 'version'>): PluginResourceChoice {
 	return { ...choice, version: 1 };
 }
 
-type WritePresentation = ConnectorPresentation & { group?: never };
-export type ConnectorRoute = {
+type WritePresentation = PluginPresentation & { group?: never };
+export type PluginRoute = {
 	path: string;
 	fields?: string[];
 } & (
 	| {
 			method: 'GET';
 			effect: 'read';
-			presentation?: ConnectorPresentation & { composer?: never };
+			presentation?: PluginPresentation & { composer?: never };
 			resourceChoice?: never;
 	  }
 	| ({
@@ -103,19 +103,19 @@ export type ConnectorRoute = {
 			effect: 'standard' | 'destructive' | 'external_irreversible';
 	  } & (
 			| { resourceChoice?: never; presentation?: WritePresentation }
-			| { resourceChoice: ConnectorResourceChoice; presentation: WritePresentation & { card: ConnectorCard } }
+			| { resourceChoice: PluginResourceChoice; presentation: WritePresentation & { card: PluginCard } }
 	  ))
 );
 /** Reviewed personal Chat presentation on a pinned, signed official source release. */
-export type ConnectorSourcePresentation =
-	| { card: ConnectorCard; composer?: ConnectorComposer; grouping?: never }
+export type PluginSourcePresentation =
+	| { card: PluginCard; composer?: PluginComposer; grouping?: never }
 	| {
-			card: ConnectorSourceCard;
+			card: PluginSourceCard;
 			composer?: never;
 			/** Override display only for native Chat reads with a source-declared group. */
 			grouping?: 'individual' | 'grouped';
 	  };
-export type ConnectorManifest = {
+export type PluginManifest = {
 	sourceRevision?: string;
 	format: 1;
 	key: string;
@@ -124,67 +124,86 @@ export type ConnectorManifest = {
 	name: string;
 	description: string;
 	operations: string[];
-	presentations?: Record<string, ConnectorSourcePresentation>;
-	publisher?: ConnectorPublisher;
+	presentations?: Record<string, PluginSourcePresentation>;
+	publisher?: PluginPublisher;
 	evidence?: { operations: Record<string, string>; gallery: string[] };
 	http?: {
 		host: string;
 		setup?: string;
 		apiKeyHeader?: 'X-API-Key' | 'Authorization' | `X-${string}-Token`;
-		encodedGrid?: ConnectorEncodedGrid;
+		encodedGrid?: PluginEncodedGrid;
 		oauth?: { grant: 'client_credentials'; tokenPath: string; scopes: string[] };
 		authentication: 'none' | 'oauth2' | 'apiKey';
-		routes: Record<string, ConnectorRoute>;
+		routes: Record<string, PluginRoute>;
 	};
 };
-export type ConnectorProposal =
-	| { kind: 'package'; manifest: ConnectorManifest }
+export type PluginProposal =
+	| { kind: 'package'; manifest: PluginManifest }
 	| {
 			kind: 'claim';
 			claim: {
 				sourceRevision?: string;
 				key: string;
-				publisher: ConnectorPublisher;
+				publisher: PluginPublisher;
 				identity: string;
 				domainControl: string;
 				productAuthority: string;
 				maintenanceTerms: string;
 			};
 	  };
-export type ConnectorPackageTarget = { uuid: string; digest: string };
-export type ConnectorPackageInvocation = ConnectorPackageTarget & {
+export type PluginPackageTarget = { uuid: string; digest: string };
+export type PluginPackageConnectionPin = { connectionId: string; revision: string };
+export type PluginPackageConnection = PluginPackageConnectionPin & { name: string; chat: boolean };
+export type PluginPackageEntry = PluginPackageTarget & {
+	key: string;
+	state: string;
+	sourceRevision?: string | null;
+	installed: boolean;
+	connections: PluginPackageConnection[];
+	previous: string | null;
+	eligible: boolean;
+	changed: string[];
+	added: string[];
+	removed: string[];
+	mine: boolean;
+	proposal?: PluginProposal;
+};
+export type PluginPackageInvocation = PluginPackageTarget & {
 	operation: string;
 	requestId: string;
 	input: Record<string, string | number | boolean>;
 	confirmation?: string;
-};
-type ConnectorExecution = ConnectorPackageTarget & {
+} & (PluginPackageConnectionPin | { connectionId?: never; revision?: never });
+type PluginExecution = PluginPackageTarget & {
 	requestId: string;
 	key: string;
 	version: string;
 	operation: string;
-	presentation?: ConnectorPresentation;
+	connectionId?: string;
+	revision?: string;
+	connectionName?: string;
+	presentation?: PluginPresentation;
 };
-export type ConnectorPackagePreview = ConnectorExecution & {
+export type PluginPackagePreview = PluginExecution & {
 	preview: {
 		host: string;
-		method: ConnectorRoute['method'];
+		method: PluginRoute['method'];
 		path: string;
-		effect: ConnectorRoute['effect'];
-		fields: ConnectorPackageInvocation['input'];
+		effect: PluginRoute['effect'];
+		fields: PluginPackageInvocation['input'];
 		destination?: string;
 		grantRevision?: string;
 		/** Encoded-grid publication must reference an acknowledged invocation of this preview operation. */
 		previewOperation?: string;
 		confirmation: string;
 	};
-	draft?: ConnectorReview;
+	draft?: PluginReview;
 };
-export type ConnectorPackageReceipt = ConnectorExecution & {
+export type PluginPackageReceipt = PluginExecution & {
 	state: 'submitted' | 'acknowledged';
 	detail?: string;
 	result: unknown;
-	card?: ConnectorCard<string>;
+	card?: PluginCard<string>;
 };
 type ExampleValue = string | number | boolean | null;
 type ExamplePreviousDepth = [never, 0, 1, 2, 3, 4, 5];
@@ -194,7 +213,7 @@ type ExampleNode<Depth extends 0 | 1 | 2 | 3 | 4 | 5 | 6> =
 			? never
 			: ExampleNode<ExamplePreviousDepth[Depth]>[] | { [key: string]: ExampleNode<ExamplePreviousDepth[Depth]> });
 type ExampleFields = Record<string, ExampleNode<6>>;
-export type ConnectorSampleInput = {
+export type PluginSampleInput = {
 	operation: string;
 	input?: ExampleFields;
 	/**
@@ -206,12 +225,12 @@ export type ConnectorSampleInput = {
 	columns?: number;
 };
 /** Inert example. This draft has no approval revision or execution confirmation. */
-export type ConnectorPackageSample = ConnectorSampleInput & {
-	card?: ConnectorCard<string>;
-	draft?: Omit<ConnectorReview, 'revision'>;
+export type PluginPackageSample = PluginSampleInput & {
+	card?: PluginCard<string>;
+	draft?: Omit<PluginReview, 'revision'>;
 	validation?: string;
 };
-export type ConnectorProposalDiagnostic = {
+export type PluginProposalDiagnostic = {
 	code:
 		| 'manifest_invalid'
 		| 'source_revision_changed'
@@ -227,7 +246,7 @@ export type ConnectorProposalDiagnostic = {
 	operation?: string;
 	route?: string;
 };
-export type ConnectorSampleValidation = {
+export type PluginSampleValidation = {
 	/** Zero-based position in the supplied samples. */
 	index: number;
 	operation?: string;
@@ -235,17 +254,17 @@ export type ConnectorSampleValidation = {
 	status: 'rendered' | 'failed' | 'unavailable';
 	code?: 'sample_invalid' | 'sample_unavailable' | 'sample_incomplete';
 };
-export type ConnectorProposalValidation = {
+export type PluginProposalValidation = {
 	kind: 'validation';
 	/** Static checks only. Inspect each sample separately. */
 	status: 'passed' | 'failed';
 	evidence: 'static';
 	sourceRevision: string | null;
 	digest: string | null;
-	diagnostics: ConnectorProposalDiagnostic[];
-	samples: ConnectorSampleValidation[];
+	diagnostics: PluginProposalDiagnostic[];
+	samples: PluginSampleValidation[];
 };
-export type ConnectorProposalPreview = {
+export type PluginProposalPreview = {
 	key: string;
 	digest: string;
 	revision: string | null;
@@ -263,22 +282,22 @@ export type ConnectorProposalPreview = {
 	permissions?: {
 		name: string;
 		effect: string;
-		method?: ConnectorRoute['method'];
+		method?: PluginRoute['method'];
 		path?: string;
-		presentation?: ConnectorPresentation | ConnectorSourcePackage['operations'][number]['presentation'];
+		presentation?: PluginPresentation | PluginSourcePackage['operations'][number]['presentation'];
 		routes?: string[];
 		executionOwners?: Record<string, string>;
 		readback?: string | null;
 		verification?: Record<string, unknown> | null;
 	}[];
-	sourcePackage?: Omit<ConnectorSourcePackage, 'published' | 'ownership'>;
+	sourcePackage?: Omit<PluginSourcePackage, 'published' | 'ownership'>;
 	sampleOperations?: string[];
-	sample?: ConnectorPackageSample;
+	sample?: PluginPackageSample;
 	added?: string[];
 	changed?: string[];
 	removed?: string[];
 };
-export type ConnectorSourcePackage = {
+export type PluginSourcePackage = {
 	format: 1;
 	status: 'active';
 	scopes: string[];
@@ -299,8 +318,8 @@ export type ConnectorSourcePackage = {
 			completed: string;
 			failure?: { label: string; recovery: string };
 			action: string;
-			card?: ConnectorSourceCard;
-			composer?: ConnectorComposer;
+			card?: PluginSourceCard;
+			composer?: PluginComposer;
 			icon: string;
 			submitted?: { label: string; detail: string; matched?: string };
 			title?: { field: string; property?: string; header?: 'subject' } | { fileName: true };
@@ -315,30 +334,27 @@ export type ConnectorSourcePackage = {
 		verification: Record<string, unknown> | null;
 	}[];
 };
-export class ConnectorPackages {
+export class PluginPackages {
 	#transport: Transport;
 	constructor(transport: Transport) {
 		this.#transport = transport;
 	}
-	async sources(key?: string): Promise<ConnectorSourcePackage[]> {
-		return (await this.#transport.request('/connector-packages/sources', 'GET', undefined, key ? { key } : {})).data;
+	async sources(key?: string): Promise<PluginSourcePackage[]> {
+		return (await this.#transport.request('/plugin-packages/sources', 'GET', undefined, key ? { key } : {})).data;
 	}
-	async list() {
-		return (await this.#transport.request('/connector-packages')).data;
+	async list(): Promise<PluginPackageEntry[]> {
+		return (await this.#transport.request('/plugin-packages')).data;
 	}
-	async preview(proposal: ConnectorProposal, sample?: ConnectorSampleInput): Promise<ConnectorProposalPreview> {
+	async preview(proposal: PluginProposal, sample?: PluginSampleInput): Promise<PluginProposalPreview> {
 		const body = sample ? { proposal, sample } : proposal;
-		return (await this.#transport.request('/connector-packages/preview', 'POST', body)).data;
+		return (await this.#transport.request('/plugin-packages/preview', 'POST', body)).data;
 	}
 	/** Check the draft and up to six inert samples without submitting or executing it. */
-	async validate(
-		proposal: ConnectorProposal,
-		samples?: readonly ConnectorSampleInput[],
-	): Promise<ConnectorProposalValidation> {
+	async validate(proposal: PluginProposal, samples?: readonly PluginSampleInput[]): Promise<PluginProposalValidation> {
 		if (samples !== undefined && (!Array.isArray(samples) || samples.length > 6))
-			throw new PlaybooksError(422, 'Provide an array of up to six connector samples.');
+			throw new PlaybooksError(422, 'Provide an array of up to six plugin samples.');
 		const body = { validate: true, proposal, samples };
-		const { data } = await this.#transport.request('/connector-packages/preview', 'POST', body);
+		const { data } = await this.#transport.request('/plugin-packages/preview', 'POST', body);
 		if (
 			data?.kind !== 'validation' ||
 			data.evidence !== 'static' ||
@@ -347,39 +363,40 @@ export class ConnectorPackages {
 			!Array.isArray(data.samples) ||
 			data.samples.length !== (samples?.length ?? 0) ||
 			data.samples.some(
-				(sample: ConnectorSampleValidation, index: number) =>
+				(sample: PluginSampleValidation, index: number) =>
 					sample?.evidence !== 'inert_sample' ||
 					sample.index !== index ||
 					!['rendered', 'failed', 'unavailable'].includes(sample.status),
 			)
 		)
-			throw new PlaybooksError(502, 'The server returned an invalid connector validation report.');
+			throw new PlaybooksError(502, 'The server returned an invalid plugin validation report.');
 		return data;
 	}
-	async submit(input: { proposal: ConnectorProposal; digest: string; signature?: string }) {
-		return (await this.#transport.request('/connector-packages/submit', 'POST', input)).data;
+	async submit(input: { proposal: PluginProposal; digest: string; signature?: string }) {
+		return (await this.#transport.request('/plugin-packages/submit', 'POST', input)).data;
 	}
 	async receipts(key?: string): Promise<
 		Array<
-			ConnectorExecution & {
+			PluginExecution & {
 				createdAt: string;
 				state: 'pending' | 'acknowledged' | 'consumed' | 'rejected' | 'submitted' | 'unconfirmed';
 				effect: string;
 			}
 		>
 	> {
-		return (await this.#transport.request('/connector-packages/receipts', 'GET', undefined, key ? { key } : {})).data;
+		return (await this.#transport.request('/plugin-packages/receipts', 'GET', undefined, key ? { key } : {})).data;
 	}
-	execute(input: ConnectorPackageInvocation & { confirmation?: undefined }): Promise<ConnectorPackagePreview>;
-	execute(input: ConnectorPackageInvocation & { confirmation: string }): Promise<ConnectorPackageReceipt>;
-	execute(input: ConnectorPackageInvocation): Promise<ConnectorPackagePreview | ConnectorPackageReceipt>;
-	async execute(input: ConnectorPackageInvocation) {
-		return (await this.#transport.request('/connector-packages/execute', 'POST', input)).data;
+	/** Use the same package and connection pins for preview and confirmation. */
+	execute(input: PluginPackageInvocation & { confirmation?: undefined }): Promise<PluginPackagePreview>;
+	execute(input: PluginPackageInvocation & { confirmation: string }): Promise<PluginPackageReceipt>;
+	execute(input: PluginPackageInvocation): Promise<PluginPackagePreview | PluginPackageReceipt>;
+	async execute(input: PluginPackageInvocation) {
+		return (await this.#transport.request('/plugin-packages/execute', 'POST', input)).data;
 	}
 	async manage(
-		input: ConnectorPackageTarget &
+		input: PluginPackageTarget &
 			({ action: 'share' | 'remove' | 'withdraw' } | { action: 'install'; previous: string | null }),
 	) {
-		return (await this.#transport.request('/connector-packages/manage', 'POST', input)).data;
+		return (await this.#transport.request('/plugin-packages/manage', 'POST', input)).data;
 	}
 }

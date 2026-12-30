@@ -56,7 +56,7 @@ export { restoreRetainedResource } from 'src/commands/workspace/settings/restore
 export { listWorkspaceDesigns } from 'src/commands/workspace/designs/list';
 export { listWorkspaceSkills } from 'src/commands/workspace/skills/list';
 export { listWorkspaceMcps } from 'src/commands/workspace/mcps/list';
-export { listWorkspaceConnectors } from 'src/commands/workspace/connectors/list';
+export { listWorkspaceConnections } from 'src/commands/workspace/connections/list';
 export { listWorkspaceSecrets } from 'src/commands/workspace/secrets/list';
 export { listWorkspaceFiles } from 'src/commands/workspace/files/list';
 export { downloadWorkspaceFile } from 'src/commands/workspace/files/download';

@@ -1,4 +1,5 @@
 import { PlaybooksError } from 'src/error.js';
+import { checkSiteRuntimeResult, siteRuntimeInvocation, type SiteRuntimeRun } from 'src/site-runtime-operation.js';
 
 type When = { date: string } | { dateTime: string; timeZone?: string };
 type EventFields = {
@@ -41,6 +42,10 @@ type CalendarOperations = {
 };
 function record(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function validReceipt(value: unknown) {
+	return record(value) && typeof value.requestId === 'string' && value.requestId.trim().length > 0;
 }
 
 function identified(value: unknown) {
@@ -129,7 +134,7 @@ export function createSiteRuntime({ url, key }: { url: string; key: string }) {
 		(gateway.protocol !== 'https:' &&
 			!(gateway.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(gateway.hostname)))
 	)
-		throw new TypeError('A server-side connector gateway and runtime key are required.');
+		throw new TypeError('A server-side plugin gateway and runtime key are required.');
 	const base = gateway.href.replace(/\/$/, '');
 	async function call(endpoint: string, input: unknown, signal?: AbortSignal, idempotencyKey?: string) {
 		const response = await fetch(endpoint, {
@@ -145,13 +150,19 @@ export function createSiteRuntime({ url, key }: { url: string; key: string }) {
 			},
 			body: JSON.stringify(input),
 		});
-		if (!response.ok) throw new PlaybooksError(response.status, 'Connector request failed.');
+		if (!response.ok) throw new PlaybooksError(response.status, 'Plugin request failed.');
 		const { data } = (await response.json().catch(() => undefined)) ?? {};
-		if (typeof data?.requestId !== 'string' || !data.requestId)
-			throw new PlaybooksError(502, 'Connector outcome unconfirmed.');
+		if (!validReceipt(data)) throw new PlaybooksError(502, 'Plugin outcome unconfirmed.');
 		return data;
 	}
+	const run = (async (...args: Parameters<SiteRuntimeRun>) => {
+		const { operation, input, signal } = siteRuntimeInvocation(args);
+		const data = await call(base + '/' + operation.path, input, signal);
+		if (!checkSiteRuntimeResult(data, operation)) throw new PlaybooksError(502, 'Plugin outcome unconfirmed.');
+		return data;
+	}) as SiteRuntimeRun;
 	return {
+		run,
 		async googleCalendar<K extends keyof CalendarOperations>(
 			operation: K,
 			input: CalendarOperations[K][0],

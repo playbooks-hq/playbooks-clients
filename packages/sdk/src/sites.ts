@@ -8,7 +8,7 @@ import type { Identifier, ListOptions, ReleaseData, WaitOptions } from 'src/type
 
 export interface SiteAgentConnectionBinding {
 	capability: string;
-	connectorId: number;
+	pluginId: number;
 }
 
 export interface SiteAgentMcpBinding {
@@ -424,8 +424,8 @@ export class Site extends Resource<SiteData> {
 		return {
 			list: async () => (await this.#transport.request(path)).data,
 			create: (input: {
-				connectorId: string;
-				workspaceConnectorId: number;
+				pluginId: string;
+				workspaceConnectionId: number;
 				profile?: { data?: Record<string, unknown>; clear?: string[] };
 			}) => action(this.#transport, path, 'POST', input),
 			update: (
@@ -466,8 +466,8 @@ export class Site extends Resource<SiteData> {
 			set: (
 				capability: string,
 				input: {
-					provider: 'managed' | 'connector' | 'unconfigured';
-					projectConnectorId?: number;
+					provider: 'managed' | 'plugin' | 'unconfigured';
+					projectPluginId?: number;
 					expectedConfigRevision: string;
 				},
 			) => action(this.#transport, `${path}/${identifier(capability)}`, 'PUT', input),

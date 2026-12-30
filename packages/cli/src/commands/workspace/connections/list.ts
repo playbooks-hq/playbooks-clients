@@ -3,7 +3,7 @@ import { workspaceReferenceContext } from 'src/services/command-context';
 import { listParams, textOption } from 'src/utils/cli-input';
 import { sdkList } from 'src/utils/sdk-output';
 
-export const listWorkspaceConnectors = async (options: any) => {
+export const listWorkspaceConnections = async (options: any) => {
 	const params = listParams(options, { sort: ['id', 'createdAt', 'updatedAt'] });
 	if (options.purpose !== undefined) {
 		if (!['integration', 'service_provider', 'all'].includes(options.purpose))
@@ -15,5 +15,5 @@ export const listWorkspaceConnectors = async (options: any) => {
 		params.serviceTarget = textOption(options['service-target'], 'service-target');
 	}
 	const context = await workspaceReferenceContext(options);
-	return sdkList(await context.workspaceReference.connectors.list(params));
+	return sdkList(await context.workspaceReference.connections.list(params));
 };

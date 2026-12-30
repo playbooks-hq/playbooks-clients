@@ -193,7 +193,7 @@ test("Site Agent settings override and restore only the selected environment", a
   const releasedRevision = 11;
   let settingsRevision = 0;
   let enabled = true;
-  let bindings: { capability: string; connectorId: number }[] = [];
+  let bindings: { capability: string; pluginId: number }[] = [];
   const mutations: unknown[] = [];
   t.mock.method(globalThis, "fetch", async (url: URL, options: RequestInit) => {
     const target = new URL(url);
@@ -257,7 +257,7 @@ test("Site Agent settings override and restore only the selected environment", a
   const before = (await site.agents.get("agent-one")).toJSON();
   const override = {
     capability: "commerce-bigcommerce-orders",
-    connectorId: 22,
+    pluginId: 22,
   };
   await site.agents.update("agent-one", {
     expectedRevision: Number(before.settingsRevision),

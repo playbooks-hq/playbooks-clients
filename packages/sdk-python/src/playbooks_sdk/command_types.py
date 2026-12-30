@@ -12,7 +12,7 @@ class _CommandConfiguration(TypedDict, total=False):
     designId: str | None
     skillIds: list[str]
     fileIds: list[str]
-    connectorIds: list[str]
+    pluginIds: list[str]
     mcpIds: list[str]
 
 
@@ -70,7 +70,7 @@ class CommandDefinitionConfiguration(TypedDict, total=False):
     design: CommandDefinitionReference
     skills: list[CommandDefinitionReference]
     files: list[CommandDefinitionReference]
-    connectors: list[CommandDefinitionReference]
+    plugins: list[CommandDefinitionReference]
     mcps: list[CommandDefinitionReference]
 
 
@@ -95,7 +95,7 @@ class CommandDefinitionIssue(TypedDict):
 
 
 class CommandDefinitionRequirement(CommandDefinitionReference):
-    type: Literal["model", "design", "skill", "file", "connector", "mcp"]
+    type: Literal["model", "design", "skill", "file", "plugin", "mcp"]
 
 
 class CommandDefinitionValidation(TypedDict):

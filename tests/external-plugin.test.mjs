@@ -1,5 +1,5 @@
 // From Clients: pnpm --filter @playbooks/cli... build
-// Then: node --test tests/external-connector.test.mjs
+// Then: node --test tests/external-plugin.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const fixture = fileURLToPath(
-  new URL("./fixtures/external-connector/", import.meta.url),
+  new URL("./fixtures/external-plugin/", import.meta.url),
 );
 const readManifest = (directory) =>
   JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
@@ -55,7 +55,7 @@ function copyDependencies(source, target) {
 }
 
 test("packed public Clients APIs author and submit two independently signed revisions", (t) => {
-  const project = mkdtempSync(join(tmpdir(), "playbooks-external-connector-"));
+  const project = mkdtempSync(join(tmpdir(), "playbooks-external-plugin-"));
   t.after(() => rmSync(project, { recursive: true, force: true }));
   cpSync(fixture, project, { recursive: true });
   writeFileSync(

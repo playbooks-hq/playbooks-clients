@@ -1,12 +1,13 @@
 from typing import Any, Literal
 
-from playbooks_sdk.connectors import (
+from playbooks_sdk.plugins import (
     CollaborativeProvider,
-    ConnectorPackageAction,
-    ConnectorPackageInvocation,
-    ConnectorProposal,
-    ConnectorProposalValidation,
-    ConnectorSubmission,
+    PluginPackageAction,
+    PluginPackageEntry,
+    PluginPackageInvocation,
+    PluginProposal,
+    PluginProposalValidation,
+    PluginSubmission,
     collaborative_account,
     validation_report,
     validation_request,
@@ -15,7 +16,7 @@ from playbooks_sdk.resource import ApiResponse, Data, identifier
 from playbooks_sdk.sync.core import Endpoint, Listing
 
 
-class SharedConnector(Endpoint):
+class SharedPlugin(Endpoint):
     def list_destinations(self) -> ApiResponse:
         return self._list(f"{self._path}/destinations", {})
 
@@ -35,7 +36,7 @@ class SharedConnector(Endpoint):
         )
 
 
-class Connectors(Listing):
+class WorkspaceConnections(Listing):
     def list(
         self,
         *,
@@ -49,15 +50,13 @@ class Connectors(Listing):
             options["service_target"] = service_target
         return self._list(self._path, options)
 
-    def shared(
-        self, provider: CollaborativeProvider, workspace_connector_id: int
-    ) -> SharedConnector:
-        return SharedConnector(
-            self._transport, collaborative_account(provider, workspace_connector_id)
+    def shared(self, provider: CollaborativeProvider, workspace_connection_id: int) -> SharedPlugin:
+        return SharedPlugin(
+            self._transport, collaborative_account(provider, workspace_connection_id)
         )
 
 
-class ConnectorPackages(Endpoint):
+class PluginPackages(Endpoint):
     """Review a package, pin its digest and inspect receipts before retrying writes."""
 
     def sources(self, key: str | None = None) -> list[Data]:
@@ -66,28 +65,28 @@ class ConnectorPackages(Endpoint):
         )["data"]
         return result
 
-    def preview(self, proposal: ConnectorProposal, sample: Data | None = None) -> Data:
+    def preview(self, proposal: PluginProposal, sample: Data | None = None) -> Data:
         body: Data = dict(proposal) if sample is None else {"proposal": proposal, "sample": sample}
         result: Data = self._action(f"{self._path}/preview", "POST", body)
         return result
 
     def validate(
-        self, proposal: ConnectorProposal, samples: list[Data] | None = None
-    ) -> ConnectorProposalValidation:
+        self, proposal: PluginProposal, samples: list[Data] | None = None
+    ) -> PluginProposalValidation:
         """Check a draft and up to six inert samples without submitting or executing it."""
         body = validation_request(proposal, samples)
         response = self._transport.request(f"{self._path}/preview", "POST", body)
         return validation_report(response["data"], len(samples or []))
 
-    def submit(self, data: ConnectorSubmission) -> Data:
+    def submit(self, data: PluginSubmission) -> Data:
         result: Data = self._action(f"{self._path}/submit", "POST", dict(data))
         return result
 
-    def manage(self, data: ConnectorPackageAction) -> Data:
+    def manage(self, data: PluginPackageAction) -> Data:
         result: Data = self._action(f"{self._path}/manage", "POST", dict(data))
         return result
 
-    def execute(self, data: ConnectorPackageInvocation) -> Data:
+    def execute(self, data: PluginPackageInvocation) -> Data:
         """Omit confirmation for a preview. Supply it only after reviewing the exact request."""
         result: Data = self._action(f"{self._path}/execute", "POST", dict(data))
         return result
@@ -98,6 +97,6 @@ class ConnectorPackages(Endpoint):
         )["data"]
         return result
 
-    def list(self) -> list[Data]:
-        result: list[Data] = (self._transport.request(self._path))["data"]
+    def list(self) -> list[PluginPackageEntry]:
+        result: list[PluginPackageEntry] = (self._transport.request(self._path))["data"]
         return result

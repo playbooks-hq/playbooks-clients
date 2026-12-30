@@ -8,7 +8,11 @@ import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { promisify } from "node:util";
 
-import { PlaybooksSDK } from "../packages/sdk/dist/index.js";
+import {
+  createSiteRuntime,
+  PlaybooksError,
+  PlaybooksSDK,
+} from "../packages/sdk/dist/index.js";
 
 const dailyWindow = {
   start: "09:00",
@@ -37,7 +41,7 @@ const change = {
 } as const;
 const projectPath = "/projects/project-one";
 const testPath = projectPath + "/tests/test-one/execution";
-const account = "/connectors/slack/12";
+const account = "/plugins/slack/12";
 const bindings = account + "/conversation-bindings";
 const domain = {
   uuid: "domain-one",
@@ -146,12 +150,216 @@ async function fixture(t: TestContext) {
   return { requests, workspace, cli };
 }
 
-test("SDK scopes Connector, domain and schedule operations and distinguishes Test models", async (t) => {
+test("Site Runtime SDK uses the provisioned gateway and Attio URLs", async (t) => {
+  const requests: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    requests.push(url);
+    return Response.json({
+      data: { requestId: "request", id: "workflow", name: "Workflow" },
+    });
+  });
+  const origin = "https://site-runtime.example";
+  const key = "test-key";
+  const runtime = createSiteRuntime({
+    url: origin + "/connector-gateway/",
+    key,
+  });
+  await runtime.n8n("get_workflow", { workflowId: "workflow" });
+  await runtime.attio({
+    resource: "records",
+    operation: "get",
+    input: { id: "record" },
+  });
+  assert.deepEqual(requests, [
+    origin + "/connector-gateway/n8n/get_workflow",
+    origin + "/connectors/attio/records/get",
+  ]);
+  assert.throws(
+    () => createSiteRuntime({ url: origin + "/plugin-gateway", key }),
+    /plugin gateway/,
+  );
+});
+
+test("Site Runtime SDK runs reviewed operations with scoped transport and typed results", async (t) => {
+  const calls: Array<[string, RequestInit]> = [];
+  const attribution = {
+    text: "Property data provided by ATTOM",
+    url: "https://www.attomdata.com/",
+  };
+  const profile = {
+    identifiers: { attomId: 123 },
+    address: {},
+    location: {},
+    summary: {},
+    lot: {},
+    building: {},
+    assessment: {},
+  };
+  const results = [
+    {
+      provider: "attom",
+      requestId: "lookup",
+      properties: [],
+      count: 0,
+      attribution,
+    },
+    { provider: "attom", requestId: "profile", property: profile, attribution },
+    {
+      provider: "coingecko",
+      requestId: "search",
+      attribution: {
+        text: "Data provided by CoinGecko",
+        url: "https://www.coingecko.com/en/api",
+      },
+      coins: [{ id: "bitcoin" }],
+    },
+  ];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    calls.push([url, init]);
+    return Response.json({ data: results[calls.length - 1] });
+  });
+  const url = "https://runtime.example/connector-gateway";
+  const runtime = createSiteRuntime({ url, key: "runtime-test-key" });
+  const signal = new AbortController().signal;
+  const { properties, requestId, count } = await runtime.run(
+    "data-attom",
+    "lookup_property",
+    { address1: " 100 Main St ", address2: "Sampletown, MA 01000" },
+    { signal },
+  );
+  const { property } = await runtime.run("data-attom", "get_property_profile", {
+    attomId: 123,
+  });
+  const search = await runtime.run("data-coingecko", "search_coins", {
+    query: "Bitcoin",
+  });
+  assert.deepEqual(
+    { properties, requestId, count },
+    { properties: [], requestId: "lookup", count: 0 },
+  );
+  assert.equal(property.identifiers.attomId, 123);
+  assert.equal(search.provider, "coingecko");
+  assert.equal(search.requestId, "search");
+  assert.equal(search.coins[0]?.id, "bitcoin");
+  assert.deepEqual(
+    calls.map(([endpoint, init]) => [endpoint, init.body]),
+    [
+      [
+        url + "/attom/lookup_property",
+        JSON.stringify({
+          address1: "100 Main St",
+          address2: "Sampletown, MA 01000",
+        }),
+      ],
+      [url + "/attom/get_property_profile", JSON.stringify({ attomId: 123 })],
+      [url + "/coingecko/search_coins", JSON.stringify({ query: "Bitcoin" })],
+    ],
+  );
+  assert.equal(calls[0][1].signal, signal);
+  for (const [, init] of calls) {
+    assert.equal(init.method, "POST");
+    assert.equal(init.redirect, "error");
+    assert.equal(init.credentials, "omit");
+    assert.equal(init.cache, "no-store");
+    assert.deepEqual(init.headers, {
+      Authorization: "Bearer runtime-test-key",
+      "Content-Type": "application/json",
+    });
+  }
+});
+
+test("Site Runtime SDK rejects unreviewed routes, writes and invalid input before dispatch", async (t) => {
+  const fetchMock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({}),
+  );
+  const runtime = createSiteRuntime({
+    url: "https://runtime.example/connector-gateway",
+    key: "runtime-test-key",
+  });
+  const lookup = ["data-attom", "lookup_property"];
+  const address = { address1: "100 Main St", address2: "Sampletown, MA 01000" };
+  for (const args of [
+    ["data-attom", "//external.example/path", address],
+    ["data-attom", "../messaging/send", address],
+    ["data-attom", "attom%2Flookup_property", address],
+    ["data-attom", "lookup_property?url=https://elsewhere.example", address],
+    ["https://external.example", "lookup_property", address],
+    ["automation-n8n", "trigger_workflow", { idempotencyKey: "attempt" }],
+    [...lookup, { ...address, provider: "other" }],
+    [...lookup, { ...address, address1: " " }],
+    [...lookup, { ...address, address1: "x".repeat(151) }],
+    [...lookup, address, { idempotencyKey: "attempt" }],
+    ["data-attom", "get_property_profile", { attomId: -1 }],
+    ["data-attom", "search_coins", { query: "Bitcoin" }],
+    ["data-coingecko", "lookup_property", address],
+    ["data-coingecko", "search_coins", { query: "x".repeat(101) }],
+    ["data-coingecko", "search_coins", { query: "Bitcoin", limit: 100 }],
+  ]) {
+    await assert.rejects(Reflect.apply(runtime.run, runtime, args), TypeError);
+  }
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
+
+test("Site Runtime SDK fails closed on denied access and malformed operation receipts", async (t) => {
+  const valid = {
+    provider: "attom",
+    requestId: "lookup",
+    properties: [],
+    count: 0,
+    attribution: {
+      text: "Property data provided by ATTOM",
+      url: "https://www.attomdata.com/",
+    },
+  };
+  const replies = [
+    Response.json({ message: "private failure details" }, { status: 403 }),
+    Response.json({ data: { ...valid, requestId: " " } }),
+    Response.json({ data: { ...valid, provider: "other" } }),
+    Response.json({ data: { ...valid, count: 1 } }),
+    Response.json({
+      data: {
+        ...valid,
+        attribution: { text: "fake", url: "https://external.example" },
+      },
+    }),
+    Response.json({
+      data: { ...valid, properties: ["not a record"], count: 1 },
+    }),
+    new Response("invalid JSON"),
+  ];
+  const fetchMock = t.mock.method(globalThis, "fetch", async () =>
+    replies.shift(),
+  );
+  const runtime = createSiteRuntime({
+    url: "https://runtime.example/connector-gateway",
+    key: "runtime-test-key",
+  });
+  for (const status of [403, 502, 502, 502, 502, 502, 502]) {
+    await assert.rejects(
+      runtime.run("data-attom", "lookup_property", {
+        address1: "100 Main St",
+        address2: "Sampletown, MA 01000",
+      }),
+      (error: unknown) =>
+        error instanceof PlaybooksError &&
+        error.status === status &&
+        !error.message.includes("private"),
+    );
+  }
+  replies.push(Response.json({ data: valid }));
+  await assert.rejects(
+    runtime.run("data-coingecko", "search_coins", { query: "Bitcoin" }),
+    (error: unknown) => error instanceof PlaybooksError && error.status === 502,
+  );
+  assert.equal(fetchMock.mock.callCount(), 8);
+});
+
+test("SDK scopes Workspace Connection, domain and schedule operations and distinguishes Test models", async (t) => {
   const { workspace, requests } = await fixture(t);
   assert(!JSON.stringify(workspace).includes("test-key"));
-  await workspace.connectors.list({ purpose: "service_provider" });
-  await workspace.connectors.list({ serviceTarget: "operator.channels" });
-  await workspace.connectors
+  await workspace.connections.list({ purpose: "service_provider" });
+  await workspace.connections.list({ serviceTarget: "operator.channels" });
+  await workspace.connections
     .shared("slack", 12)
     .removeConversationBinding(17, 4);
   assert.equal((await workspace.domains.verify("domain-one")).verified, false);
@@ -178,8 +386,8 @@ test("SDK scopes Connector, domain and schedule operations and distinguishes Tes
   > = true;
   assert(projectUsesDefaultModel && testStartsFresh);
   assert.deepEqual(requests, [
-    ["GET", "/connectors?purpose=service_provider", null],
-    ["GET", "/connectors?serviceTarget=operator.channels", null],
+    ["GET", "/plugins?purpose=service_provider", null],
+    ["GET", "/plugins?serviceTarget=operator.channels", null],
     ["DELETE", bindings + "/17?bindingRevision=4", null],
     ["POST", "/domains/domain-one/verify", {}],
     ["POST", "/chats/schedules", chat],
@@ -202,7 +410,7 @@ test("CLI discovers shared accounts with scoped keys and shows binding details b
   await cli("workspace", "commands", "--json");
   await cli(
     "workspace",
-    "connector-packages",
+    "plugin-packages",
     "sources",
     "--key",
     "calendar",
@@ -210,14 +418,14 @@ test("CLI discovers shared accounts with scoped keys and shows binding details b
   );
   await cli(
     "workspace",
-    "connectors",
+    "connections",
     "--purpose",
     "service_provider",
     "--json",
   );
   await cli(
     "workspace",
-    "connectors",
+    "connections",
     "--service-target",
     "operator.channels",
     "--json",
@@ -225,7 +433,7 @@ test("CLI discovers shared accounts with scoped keys and shows binding details b
   await assert.rejects(
     cli(
       "workspace",
-      "connectors",
+      "connections",
       "--purpose",
       "all",
       "--service-target",
@@ -237,7 +445,7 @@ test("CLI discovers shared accounts with scoped keys and shows binding details b
   const shared = (operation: string, ...args: string[]) =>
     cli(
       "workspace",
-      "connector",
+      "connection",
       operation,
       "--provider",
       "slack",
@@ -274,9 +482,9 @@ test("CLI discovers shared accounts with scoped keys and shows binding details b
   assert.deepEqual(requests, [
     ["GET", "/sites", null],
     ["GET", "/commands?archived=false", null],
-    ["GET", "/connector-packages/sources?key=calendar", null],
-    ["GET", "/connectors?purpose=service_provider", null],
-    ["GET", "/connectors?serviceTarget=operator.channels", null],
+    ["GET", "/plugin-packages/sources?key=calendar", null],
+    ["GET", "/plugins?purpose=service_provider", null],
+    ["GET", "/plugins?serviceTarget=operator.channels", null],
     ["GET", account + "/destinations", null],
     ["GET", bindings, null],
     ["GET", bindings, null],

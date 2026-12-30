@@ -124,7 +124,7 @@ export class Project<Test extends boolean = false> extends Resource<ProjectData>
 		return {
 			get: () => get(this.#transport, `${this.#path}/resources`),
 			state: () => get(this.#transport, `${this.#path}/resource-state`),
-			update: (input: { revision: string; designId?: number | null; workspaceConnectorIds?: number[] }) =>
+			update: (input: { revision: string; designId?: number | null; workspaceConnectionIds?: number[] }) =>
 				action(this.#transport, `${this.#path}/resources`, 'PUT', input),
 		};
 	}
@@ -179,9 +179,9 @@ export class Project<Test extends boolean = false> extends Resource<ProjectData>
 	get mcps() {
 		return { list: (options?: ListOptions) => listing(this.#transport, `${this.#path}/resource-mcps`, options) };
 	}
-	get connectors() {
+	get plugins() {
 		return {
-			list: (options?: ListOptions) => listing(this.#transport, `${this.#path}/connectors`, options),
+			list: (options?: ListOptions) => listing(this.#transport, `${this.#path}/plugins`, options),
 		};
 	}
 	get files() {

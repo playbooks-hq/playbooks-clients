@@ -496,8 +496,8 @@ const operationalTools: Array<{
 	{ command: 'site connections', description: 'List Site production connection assignments.' },
 	{
 		command: 'site connection create',
-		description: 'Assign a Workspace connector account to this Site.',
-		fields: ['connectorId', 'workspaceConnectorId', 'profile'],
+		description: 'Assign a Workspace Connection to this Site.',
+		fields: ['pluginId', 'workspaceConnectionId', 'profile'],
 	},
 	{
 		command: 'site connection update',
@@ -517,7 +517,7 @@ const operationalTools: Array<{
 	{
 		command: 'site monitoring config set',
 		description: 'Configure Site monitoring.',
-		fields: ['provider', 'framework', 'projectConnectorId', 'expectedConfigRevision'],
+		fields: ['provider', 'framework', 'projectPluginId', 'expectedConfigRevision'],
 	},
 	{ command: 'site monitoring synchronize', description: 'Synchronize Site monitoring.', fields: [] },
 	{
@@ -573,7 +573,7 @@ const operationalTools: Array<{
 		command: 'site map set',
 		description: 'Set a Site map capability.',
 		id: 'capability',
-		fields: ['provider', 'projectConnectorId', 'expectedConfigRevision'],
+		fields: ['provider', 'projectPluginId', 'expectedConfigRevision'],
 	},
 	{ command: 'site database tables', description: 'List Site database tables.' },
 	{ command: 'site database table create', description: 'Create a Site database table.', fields: ['name', 'columns'] },
@@ -643,7 +643,7 @@ const operationalTools: Array<{
 	{
 		command: 'site analytics provider create',
 		description: 'Create a Site analytics provider.',
-		fields: ['provider', 'connectorId', 'credentialId', 'enabled', 'configuration'],
+		fields: ['provider', 'pluginId', 'credentialId', 'enabled', 'configuration'],
 	},
 	{ command: 'site analytics provider', description: 'Inspect a Site analytics provider.', id: 'provider' },
 	{

@@ -190,7 +190,7 @@ export const projectConfigurationTools: ToolDefinition[] = [
 				required: true,
 			},
 		},
-		dataFields: ['revision', 'designId', 'workspaceConnectorIds'],
+		dataFields: ['revision', 'designId', 'workspaceConnectionIds'],
 		dataOptional: false,
 	},
 	{
@@ -425,7 +425,7 @@ export const projectConfigurationTools: ToolDefinition[] = [
 			'instructions',
 			'deliveryMode',
 			'inferenceProviderMode',
-			'inferenceProjectConnectorId',
+			'inferenceProjectPluginId',
 			'revision',
 		],
 		dataOptional: false,
@@ -495,8 +495,8 @@ export const projectConfigurationTools: ToolDefinition[] = [
 		},
 	},
 	{
-		command: 'project connectors',
-		description: 'List project connector assignments.',
+		command: 'project plugins',
+		description: 'List project plugin assignments.',
 		toolset: 'project',
 		readOnly: true,
 		destructive: false,

@@ -38,7 +38,7 @@ export { getProjectPreferences } from 'src/commands/project/settings/get';
 export { updateProjectPreferences } from 'src/commands/project/settings/update';
 export { getProjectResources } from 'src/commands/project/resources/get';
 export { listProjectMcps } from 'src/commands/project/mcps/list';
-export { listProjectConnectors } from 'src/commands/project/connectors/list';
+export { listProjectPlugins } from 'src/commands/project/plugins/list';
 export { listProjectFiles } from 'src/commands/project/files/list';
 export { downloadProjectFile } from 'src/commands/project/files/download';
 export { uploadProjectFile } from 'src/commands/project/files/upload';

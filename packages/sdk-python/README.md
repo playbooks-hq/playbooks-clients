@@ -2,7 +2,7 @@
 
 Use `playbooks-sdk` to automate work in Playbooks. Start with a script that lists your Workspaces, then inventory Projects, edit a guide or ask an Operator to check the schedule.
 
-[Quick start](#quick-start) · [Projects](#list-projects-and-chats) · [Files](#update-an-event-guide) · [Artifacts](#edit-a-document) · [Operators](#ask-an-operator) · [Connector cards](#visualize-a-connector-read) · [Async](#use-asyncio) · [Troubleshooting](#troubleshooting)
+[Quick start](#quick-start) · [Projects](#list-projects-and-chats) · [Files](#update-an-event-guide) · [Artifacts](#edit-a-document) · [Operators](#ask-an-operator) · [Plugin cards](#visualize-a-plugin-read) · [Async](#use-asyncio) · [Troubleshooting](#troubleshooting)
 
 ## Installation
 
@@ -151,14 +151,14 @@ with PlaybooksSDK(api_key=os.environ["PLAYBOOKS_API_KEY"]) as client:
 
 A message may queue or need clarification. [Follow the selected run](https://github.com/playbooks-hq/playbooks-clients/blob/main/guides/operators.md) to verify completion.
 
-## Visualize a connector read
+## Visualize a plugin read
 
-Use `ConnectorReadCardOptions` to declare a visualization or actions for a version-one read card. This example uses the first two columns for day and boxes packed. It converts parallel source arrays into a chronological table.
+Use `PluginReadCardOptions` to declare a visualization or actions for a version-one read card. This example uses the first two columns for day and boxes packed. It converts parallel source arrays into a chronological table.
 
 ```python
-from playbooks_sdk import ConnectorCardCollectionTransform, ConnectorReadCardOptions
+from playbooks_sdk import PluginCardCollectionTransform, PluginReadCardOptions
 
-options: ConnectorReadCardOptions = {
+options: PluginReadCardOptions = {
     "visualization": {
         "views": ["line", "bar", "table"],
         "labelColumn": 0,
@@ -173,7 +173,7 @@ options: ConnectorReadCardOptions = {
     "sourceLink": {"host": "packing.example", "path": ["reports", {"field": "reportId"}]},
 }
 
-transform: ConnectorCardCollectionTransform = {
+transform: PluginCardCollectionTransform = {
     "rows": "parallel",
     "cells": [{"column": 0, "kind": "unixTime", "unit": "seconds"}],
     "sort": {"column": 0, "direction": "asc"},
@@ -191,7 +191,7 @@ Studio controls placement and Server checks permissions. The header shows at mos
 
 A single muted, left-aligned footer shows **Updated** from Server's `cardHeader.updatedAt`, the time of a successful read. Provider data freshness is separate. A historical `requestedAt` without an update time appears as **Requested**. Optional `metadata` follows a middle dot when there is a time. If a refresh fails, Studio keeps the last successful time. Server supplies the trusted timestamp.
 
-Add the card to the read operation's presentation and check fictional results with `workspace.connector_packages.validate(proposal, samples)`. Both SDK transports accept the same dictionary. [See a complete card and the Studio action requirements](https://github.com/playbooks-hq/playbooks-clients/blob/main/packages/sdk/README.md#visualize-a-connector-read).
+Add the card to the read operation's presentation and check fictional results with `workspace.plugin_packages.validate(proposal, samples)`. Both SDK transports accept the same dictionary. [See a complete card and the Studio action requirements](https://github.com/playbooks-hq/playbooks-clients/blob/main/packages/sdk/README.md#visualize-a-plugin-read).
 
 ## Use asyncio
 

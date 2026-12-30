@@ -16,23 +16,6 @@ from playbooks_sdk.command_types import (
     CommandReference,
     CommandUpdate,
 )
-from playbooks_sdk.connectors import (
-    ConnectorCardAction,
-    ConnectorCardCollectionCellTransform,
-    ConnectorCardCollectionTransform,
-    ConnectorCardSourceLink,
-    ConnectorCardUnitBinding,
-    ConnectorCardView,
-    ConnectorCardVisualization,
-    ConnectorPackageAction,
-    ConnectorPackageInvocation,
-    ConnectorProposal,
-    ConnectorProposalDiagnostic,
-    ConnectorProposalValidation,
-    ConnectorReadCardOptions,
-    ConnectorSampleValidation,
-    ConnectorSubmission,
-)
 from playbooks_sdk.content_types import (
     ArtifactExportOptions,
     ArtifactPrepareInput,
@@ -44,6 +27,25 @@ from playbooks_sdk.content_types import (
 )
 from playbooks_sdk.error import PlaybooksError
 from playbooks_sdk.inbox_types import InboxReadInput, InboxType, InboxView
+from playbooks_sdk.plugins import (
+    PluginCardAction,
+    PluginCardCollectionCellTransform,
+    PluginCardCollectionTransform,
+    PluginCardSourceLink,
+    PluginCardUnitBinding,
+    PluginCardView,
+    PluginCardVisualization,
+    PluginPackageAction,
+    PluginPackageConnection,
+    PluginPackageEntry,
+    PluginPackageInvocation,
+    PluginProposal,
+    PluginProposalDiagnostic,
+    PluginProposalValidation,
+    PluginReadCardOptions,
+    PluginSampleValidation,
+    PluginSubmission,
+)
 from playbooks_sdk.resource import ApiResponse, Resource
 from playbooks_sdk.sync.client import PlaybooksSDK
 from playbooks_sdk.sync.project import Project
@@ -51,21 +53,23 @@ from playbooks_sdk.sync.sites import Site
 from playbooks_sdk.sync.workspace import Workspace
 
 __all__ = [
-    "ConnectorCardAction",
-    "ConnectorCardCollectionCellTransform",
-    "ConnectorCardCollectionTransform",
-    "ConnectorCardSourceLink",
-    "ConnectorCardUnitBinding",
-    "ConnectorCardView",
-    "ConnectorCardVisualization",
-    "ConnectorProposal",
-    "ConnectorProposalDiagnostic",
-    "ConnectorProposalValidation",
-    "ConnectorReadCardOptions",
-    "ConnectorSampleValidation",
-    "ConnectorSubmission",
-    "ConnectorPackageInvocation",
-    "ConnectorPackageAction",
+    "PluginCardAction",
+    "PluginCardCollectionCellTransform",
+    "PluginCardCollectionTransform",
+    "PluginCardSourceLink",
+    "PluginCardUnitBinding",
+    "PluginCardView",
+    "PluginCardVisualization",
+    "PluginProposal",
+    "PluginProposalDiagnostic",
+    "PluginProposalValidation",
+    "PluginReadCardOptions",
+    "PluginSampleValidation",
+    "PluginSubmission",
+    "PluginPackageInvocation",
+    "PluginPackageAction",
+    "PluginPackageConnection",
+    "PluginPackageEntry",
     "CommandCreate",
     "CommandDefinition",
     "CommandDefinitionConfiguration",

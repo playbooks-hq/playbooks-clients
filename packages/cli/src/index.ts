@@ -21,8 +21,8 @@ import { resourceAccess, sharedResources } from 'src/commands/resource-access';
 import { ask, terminal } from 'src/commands/terminal';
 import { workerOperation } from 'src/commands/worker';
 import { readChatConversation } from 'src/commands/workspace/chats';
-import { connectorPackages } from 'src/commands/workspace/connectors/packages';
-import { sharedConnector } from 'src/commands/workspace/connectors/shared';
+import { sharedConnection } from 'src/commands/workspace/connections/shared';
+import { pluginPackages } from 'src/commands/workspace/plugins/packages';
 import { templateLifecycle } from 'src/commands/workspace/templates/lifecycle';
 import { CliError } from 'src/services/cli-client';
 import { run } from 'src/utils/cli-command';
@@ -691,19 +691,24 @@ for (const operation of [
 	'receipts',
 ] as const) {
 	const command = cli
-		.command('workspace connector-packages ' + operation)
-		.describe('Connector packages · ' + operation)
+		.command('workspace plugin-packages ' + operation)
+		.describe('Plugin packages · ' + operation)
 		.option('--workspace', 'Workspace identifier.');
-	if (operation === 'sources') command.option('--key', 'Inspect one connector source revision by key.');
-	else if (operation === 'receipts') command.option('--key', 'Filter request history by connector key.');
+	if (operation === 'sources') command.option('--key', 'Inspect one plugin source revision by key.');
+	else if (operation === 'receipts') command.option('--key', 'Filter request history by plugin key.');
 	else if (operation === 'validate')
 		command
 			.describe('Check a proposal and up to six inert samples. Exits 2 if any check fails or is unavailable.')
 			.option('--data', 'Proposal, {proposal, samples}, or - for stdin.');
+	else if (operation === 'execute')
+		command.option(
+			'--data',
+			'Invocation JSON or - for stdin. Include the connection ID and revision for authenticated operations.',
+		);
 	else if (operation !== 'list') command.option('--data', 'JSON object or - for stdin.');
 	if (operation === 'submit' || operation === 'manage' || operation === 'execute')
 		command.option('--yes', 'Confirm this reviewed change.', false);
-	command.action(run(connectorPackages(operation)));
+	command.action(run(pluginPackages(operation)));
 }
 cli
 	.command('workspace update')
@@ -1184,7 +1189,7 @@ cli
 	.action(run(workspace.listWorkspaceMcps));
 
 cli
-	.command('workspace connectors')
+	.command('workspace connections')
 	.describe('List Workspace connections. Defaults to integrations.')
 	.option('--purpose', 'Filter by integration, service_provider or all.')
 	.option('--service-target', 'Select a service target such as operator.channels for shared messaging.')
@@ -1193,7 +1198,7 @@ cli
 	.option('--page-size', 'Records per page.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--sort', 'Sort field:asc|desc; fields: id, createdAt, updatedAt.')
-	.action(run(workspace.listWorkspaceConnectors));
+	.action(run(workspace.listWorkspaceConnections));
 
 for (const [operation, description] of [
 	['destinations', 'List shared destinations and conversation readiness for a connected provider account.'],
@@ -1202,11 +1207,11 @@ for (const [operation, description] of [
 	['disconnect-conversation', 'Disconnect a shared destination using the current binding revision.'],
 ] as const) {
 	const command = cli
-		.command('workspace connector ' + operation)
+		.command('workspace connection ' + operation)
 		.describe(description)
 		.option('--workspace', 'Workspace UUID.')
 		.option('--provider', 'slack, teams, or discord.')
-		.option('--account', 'Workspace connector account ID.');
+		.option('--account', 'Workspace Connection ID.');
 	if (operation === 'bind-conversation')
 		command.option(
 			'--data',
@@ -1218,7 +1223,7 @@ for (const [operation, description] of [
 			.option('--revision', 'Current binding revision.');
 	if (operation === 'bind-conversation' || operation === 'disconnect-conversation')
 		command.option('--yes', 'Confirm the reviewed change.', false);
-	command.action(run(sharedConnector(operation)));
+	command.action(run(sharedConnection(operation)));
 }
 cli
 	.command('workspace secrets')
@@ -1818,8 +1823,8 @@ cli
 	.action(run(project.listProjectMcps));
 
 cli
-	.command('project connectors')
-	.describe('List project connector assignments.')
+	.command('project plugins')
+	.describe('List project plugin assignments.')
 	.option('--query', 'Search text.')
 	.option('--project', 'Project identifier.')
 	.option('--target-test', 'Test UUID under this Project.')
@@ -1827,7 +1832,7 @@ cli
 	.option('--page-size', 'Records per page.')
 	.option('--workspace', 'Workspace identifier; defaults to saved workspace.')
 	.option('--sort', 'Sort field:asc|desc; fields: id, createdAt, updatedAt.')
-	.action(run(project.listProjectConnectors));
+	.action(run(project.listProjectPlugins));
 
 cli
 	.command('project files')

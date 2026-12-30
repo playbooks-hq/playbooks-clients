@@ -305,8 +305,8 @@ class Project(Resource):
         return Listing(self._transport, f"{self._path}/resource-mcps")
 
     @property
-    def connectors(self) -> Listing:
-        return Listing(self._transport, f"{self._path}/connectors")
+    def plugins(self) -> Listing:
+        return Listing(self._transport, f"{self._path}/plugins")
 
     @property
     def files(self) -> Files:

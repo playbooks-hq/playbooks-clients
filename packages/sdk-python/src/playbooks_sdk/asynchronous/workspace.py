@@ -2,7 +2,6 @@ from typing import Any, Self, cast
 from urllib.parse import quote
 
 from playbooks_sdk.asynchronous.commands import Commands
-from playbooks_sdk.asynchronous.connectors import ConnectorPackages, Connectors
 from playbooks_sdk.asynchronous.content import Artifacts, Sources
 from playbooks_sdk.asynchronous.core import (
     EditableCollection,
@@ -21,6 +20,7 @@ from playbooks_sdk.asynchronous.operators import (
     Conversations,
     Runs,
 )
+from playbooks_sdk.asynchronous.plugins import PluginPackages, WorkspaceConnections
 from playbooks_sdk.asynchronous.project import Projects
 from playbooks_sdk.asynchronous.resource_sharing import ResourceSharing
 from playbooks_sdk.asynchronous.sites import Sites
@@ -366,12 +366,12 @@ class Workspace(Resource):
         return Listing(self._transport, "/mcps")
 
     @property
-    def connector_packages(self) -> ConnectorPackages:
-        return ConnectorPackages(self._transport, "/connector-packages")
+    def plugin_packages(self) -> PluginPackages:
+        return PluginPackages(self._transport, "/plugin-packages")
 
     @property
-    def connectors(self) -> Connectors:
-        return Connectors(self._transport, "/connectors")
+    def connections(self) -> WorkspaceConnections:
+        return WorkspaceConnections(self._transport, "/plugins")
 
     @property
     def secrets(self) -> Listing:
@@ -423,12 +423,12 @@ class WorkspaceReference:
         self._transport = transport
 
     @property
-    def connectors(self) -> Connectors:
-        return Connectors(self._transport, "/connectors")
+    def connections(self) -> WorkspaceConnections:
+        return WorkspaceConnections(self._transport, "/plugins")
 
     @property
-    def connector_packages(self) -> ConnectorPackages:
-        return ConnectorPackages(self._transport, "/connector-packages")
+    def plugin_packages(self) -> PluginPackages:
+        return PluginPackages(self._transport, "/plugin-packages")
 
     @property
     def sites(self) -> Sites:

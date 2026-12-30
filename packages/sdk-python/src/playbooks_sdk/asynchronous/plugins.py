@@ -1,13 +1,14 @@
 from typing import Any, Literal
 
 from playbooks_sdk.asynchronous.core import Endpoint, Listing
-from playbooks_sdk.connectors import (
+from playbooks_sdk.plugins import (
     CollaborativeProvider,
-    ConnectorPackageAction,
-    ConnectorPackageInvocation,
-    ConnectorProposal,
-    ConnectorProposalValidation,
-    ConnectorSubmission,
+    PluginPackageAction,
+    PluginPackageEntry,
+    PluginPackageInvocation,
+    PluginProposal,
+    PluginProposalValidation,
+    PluginSubmission,
     collaborative_account,
     validation_report,
     validation_request,
@@ -15,7 +16,7 @@ from playbooks_sdk.connectors import (
 from playbooks_sdk.resource import ApiResponse, Data, identifier
 
 
-class SharedConnector(Endpoint):
+class SharedPlugin(Endpoint):
     async def list_destinations(self) -> ApiResponse:
         return await self._list(f"{self._path}/destinations", {})
 
@@ -35,7 +36,7 @@ class SharedConnector(Endpoint):
         )
 
 
-class Connectors(Listing):
+class WorkspaceConnections(Listing):
     async def list(
         self,
         *,
@@ -49,15 +50,13 @@ class Connectors(Listing):
             options["service_target"] = service_target
         return await self._list(self._path, options)
 
-    def shared(
-        self, provider: CollaborativeProvider, workspace_connector_id: int
-    ) -> SharedConnector:
-        return SharedConnector(
-            self._transport, collaborative_account(provider, workspace_connector_id)
+    def shared(self, provider: CollaborativeProvider, workspace_connection_id: int) -> SharedPlugin:
+        return SharedPlugin(
+            self._transport, collaborative_account(provider, workspace_connection_id)
         )
 
 
-class ConnectorPackages(Endpoint):
+class PluginPackages(Endpoint):
     """Review a package, pin its digest and inspect receipts before retrying writes."""
 
     async def sources(self, key: str | None = None) -> list[Data]:
@@ -66,28 +65,28 @@ class ConnectorPackages(Endpoint):
         )["data"]
         return result
 
-    async def preview(self, proposal: ConnectorProposal, sample: Data | None = None) -> Data:
+    async def preview(self, proposal: PluginProposal, sample: Data | None = None) -> Data:
         body: Data = dict(proposal) if sample is None else {"proposal": proposal, "sample": sample}
         result: Data = await self._action(f"{self._path}/preview", "POST", body)
         return result
 
     async def validate(
-        self, proposal: ConnectorProposal, samples: list[Data] | None = None
-    ) -> ConnectorProposalValidation:
+        self, proposal: PluginProposal, samples: list[Data] | None = None
+    ) -> PluginProposalValidation:
         """Check a draft and up to six inert samples without submitting or executing it."""
         body = validation_request(proposal, samples)
         response = await self._transport.request(f"{self._path}/preview", "POST", body)
         return validation_report(response["data"], len(samples or []))
 
-    async def submit(self, data: ConnectorSubmission) -> Data:
+    async def submit(self, data: PluginSubmission) -> Data:
         result: Data = await self._action(f"{self._path}/submit", "POST", dict(data))
         return result
 
-    async def manage(self, data: ConnectorPackageAction) -> Data:
+    async def manage(self, data: PluginPackageAction) -> Data:
         result: Data = await self._action(f"{self._path}/manage", "POST", dict(data))
         return result
 
-    async def execute(self, data: ConnectorPackageInvocation) -> Data:
+    async def execute(self, data: PluginPackageInvocation) -> Data:
         """Omit confirmation for a preview. Supply it only after reviewing the exact request."""
         result: Data = await self._action(f"{self._path}/execute", "POST", dict(data))
         return result
@@ -98,6 +97,6 @@ class ConnectorPackages(Endpoint):
         )["data"]
         return result
 
-    async def list(self) -> list[Data]:
-        result: list[Data] = (await self._transport.request(self._path))["data"]
+    async def list(self) -> list[PluginPackageEntry]:
+        result: list[PluginPackageEntry] = (await self._transport.request(self._path))["data"]
         return result

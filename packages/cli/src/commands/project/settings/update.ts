@@ -14,7 +14,7 @@ export const updateProjectPreferences = async (options: any) => {
 		'instructions',
 		'deliveryMode',
 		'inferenceProviderMode',
-		'inferenceProjectConnectorId',
+		'inferenceProjectPluginId',
 		'revision',
 	]);
 	const response = sdkEnvelope(await context.projectResource.settings.update(data));

@@ -11,7 +11,7 @@ export const connectSource = async (options: any) => {
 		'provider',
 		'githubInstallationId',
 		'githubRepositoryId',
-		'workspaceConnectorId',
+		'workspaceConnectionId',
 		'workspace',
 		'repository',
 		'repositoryId',

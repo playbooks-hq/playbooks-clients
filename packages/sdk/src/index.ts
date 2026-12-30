@@ -27,15 +27,15 @@ export type {
 } from 'src/sites.js';
 export { Conversation, Conversations, ProjectConversations, Messages, Runs } from 'src/operators.js';
 export { Files } from 'src/files.js';
-export { Connectors } from 'src/connectors.js';
+export { WorkspaceConnections } from 'src/workspace-connections.js';
 export type {
 	CollaborativeProvider,
-	ConnectorListOptions,
+	WorkspaceConnectionListOptions,
 	ConversationBinding,
 	ConversationBindingInput,
 	SharedDestination,
 	SharedDestinationReadiness,
-} from 'src/connectors.js';
+} from 'src/workspace-connections.js';
 export type * from 'src/types.js';
 export { Inbox } from 'src/inbox.js';
 export { ProjectTests } from 'src/project-tests.js';
@@ -69,5 +69,5 @@ export type { SiteAgentConnectionBinding, SiteAgentMcpBinding, SiteAgentSettings
 
 export { Commands } from 'src/commands.js';
 
-export * from 'src/connector-packages.js';
-export * from 'src/connector-cards.js';
+export * from 'src/plugin-packages.js';
+export * from 'src/plugin-cards.js';

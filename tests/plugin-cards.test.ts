@@ -6,27 +6,27 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import {
-  type ConnectorCard,
-  type ConnectorCardCollection,
-  type ConnectorCardCollectionTransform,
-  connectorCards,
-  type ConnectorCardVisualization,
-  connectorComposerFeedback,
-  type ConnectorPackagePreview,
-  type ConnectorPackageSample,
-  type ConnectorProposal,
-  type ConnectorProposalValidation,
-  type ConnectorReadCardOptions,
-  connectorResourceChoice,
-  type ConnectorReview,
-  type ConnectorRoute,
-  type ConnectorSampleInput,
-  type ConnectorSourcePresentation,
   PlaybooksSDK,
+  type PluginCard,
+  type PluginCardCollection,
+  type PluginCardCollectionTransform,
+  pluginCards,
+  type PluginCardVisualization,
+  pluginComposerFeedback,
+  type PluginPackagePreview,
+  type PluginPackageSample,
+  type PluginProposal,
+  type PluginProposalValidation,
+  type PluginReadCardOptions,
+  pluginResourceChoice,
+  type PluginReview,
+  type PluginRoute,
+  type PluginSampleInput,
+  type PluginSourcePresentation,
 } from "@playbooks/sdk";
 
 test("collection declarations can author read cards without changing the resolved card shape", () => {
-  const collection: ConnectorCardCollection = {
+  const collection: PluginCardCollection = {
     kind: "collection",
     source: "result",
     field: "events",
@@ -44,7 +44,7 @@ test("collection declarations can author read cards without changing the resolve
       },
     ],
   };
-  const route: ConnectorRoute = {
+  const route: PluginRoute = {
     method: "GET",
     effect: "read",
     path: "/events",
@@ -65,7 +65,7 @@ test("collection declarations can author read cards without changing the resolve
     collection,
   ]);
 
-  type ResolvedBlockKind = ConnectorCard<string>["blocks"][number]["kind"];
+  type ResolvedBlockKind = PluginCard<string>["blocks"][number]["kind"];
   const resolvedCollection: "collection" extends ResolvedBlockKind
     ? true
     : false = false;
@@ -84,17 +84,17 @@ test("only HTTP writes can declare a resource from scoped prior read rows", () =
     },
     scope: [{ readField: "site", writeField: "site" }],
   };
-  const route: ConnectorRoute = {
+  const route: PluginRoute = {
     method: "POST",
     path: "/briefings",
     effect: "external_irreversible",
     fields: ["site", "room"],
-    resourceChoice: connectorResourceChoice(choice),
+    resourceChoice: pluginResourceChoice(choice),
     presentation: {
       icon: "calendar",
       running: "Scheduling briefing",
       completed: "Scheduled briefing",
-      card: connectorCards.record(
+      card: pluginCards.record(
         { title: "Team briefing", fallback: "Check the meeting details." },
         [
           { label: "Site", value: { source: "input", field: "site" } },
@@ -104,15 +104,15 @@ test("only HTTP writes can declare a resource from scoped prior read rows", () =
     },
   };
   deepStrictEqual(route.resourceChoice, { ...choice, version: 1 });
-  type Read = Extract<ConnectorRoute, { method: "GET" }>;
-  type WriteChoice = ReturnType<typeof connectorResourceChoice>;
+  type Read = Extract<PluginRoute, { method: "GET" }>;
+  type WriteChoice = ReturnType<typeof pluginResourceChoice>;
   type ReadAcceptsChoice = WriteChoice extends Read["resourceChoice"]
     ? true
     : false;
   type NativeAcceptsChoice =
-    "resourceChoice" extends keyof ConnectorSourcePresentation ? true : false;
+    "resourceChoice" extends keyof PluginSourcePresentation ? true : false;
   type AllowsNoCard =
-    Omit<typeof route, "presentation"> extends ConnectorRoute ? true : false;
+    Omit<typeof route, "presentation"> extends PluginRoute ? true : false;
   const allowed: [ReadAcceptsChoice, NativeAcceptsChoice, AllowsNoCard] = [
     false,
     false,
@@ -122,7 +122,7 @@ test("only HTTP writes can declare a resource from scoped prior read rows", () =
 });
 
 test("the existing static list preset still builds version-one cards", () => {
-  const card = connectorCards.list(
+  const card = pluginCards.list(
     { title: "Attendees", fallback: "Attendees are unavailable." },
     [{ label: "Avery", value: "Accepted" }],
   );
@@ -150,8 +150,8 @@ test("visualization and action declarations travel with a read card through pack
     ranges: [2, 5],
     xAxis: "time",
     gapAfterMs: 86_400_000,
-  } satisfies ConnectorCardVisualization;
-  const options: ConnectorReadCardOptions = {
+  } satisfies PluginCardVisualization;
+  const options: PluginReadCardOptions = {
     visualization,
     actions: ["expand", "download", "artifact", "source"],
     attribution: "Daily totals from the print shop ledger.",
@@ -172,8 +172,8 @@ test("visualization and action declarations travel with a read card through pack
     ],
     sort: { column: 0, direction: "asc" },
     window: { position: "tail", count: 5 },
-  } satisfies ConnectorCardCollectionTransform;
-  const packageProposal: ConnectorProposal = {
+  } satisfies PluginCardCollectionTransform;
+  const packageProposal: PluginProposal = {
     kind: "package",
     manifest: {
       format: 1,
@@ -195,7 +195,7 @@ test("visualization and action declarations travel with a read card through pack
               running: "Checking sales totals",
               completed: "Checked sales totals",
               icon: "box",
-              card: connectorCards.custom({ ...header, ...options }, [
+              card: pluginCards.custom({ ...header, ...options }, [
                 {
                   kind: "collection",
                   source: "result",
@@ -227,8 +227,8 @@ test("visualization and action declarations travel with a read card through pack
       report: { currency: "USD" },
       reportId: "daily-2026-10-30",
     },
-  } satisfies ConnectorSampleInput;
-  const sample: ConnectorPackageSample = {
+  } satisfies PluginSampleInput;
+  const sample: PluginPackageSample = {
     ...example,
     card: {
       version: 1,
@@ -249,7 +249,7 @@ test("visualization and action declarations travel with a read card through pack
   };
   const packages = new PlaybooksSDK({
     baseUrl: "https://platform.example",
-  }).workspaces.reference("workspace").connectorPackages;
+  }).workspaces.reference("workspace").pluginPackages;
   const fetch = mock.method(globalThis, "fetch", async () =>
     Response.json({ data: { sample } }),
   );
@@ -274,9 +274,9 @@ test("source Chat read grouping travels with the card in the package preview", a
 }) => {
   const packages = new PlaybooksSDK({
     baseUrl: "https://platform.example",
-  }).workspaces.reference("workspace").connectorPackages;
+  }).workspaces.reference("workspace").pluginPackages;
   const source = {
-    card: connectorCards.record(
+    card: pluginCards.record(
       { title: "Calendar event", fallback: "Event details are unavailable." },
       [
         {
@@ -286,11 +286,11 @@ test("source Chat read grouping travels with the card in the package preview", a
       ],
     ),
     grouping: "individual",
-  } satisfies ConnectorSourcePresentation;
+  } satisfies PluginSourcePresentation;
 
   type AllowsComposer = typeof source & {
     composer: { version: 1; fields: [] };
-  } extends ConnectorSourcePresentation
+  } extends PluginSourcePresentation
     ? true
     : false;
   type AllowsHttpGrouping =
@@ -298,13 +298,13 @@ test("source Chat read grouping travels with the card in the package preview", a
       running: string;
       completed: string;
       icon: "calendar";
-    } extends NonNullable<ConnectorRoute["presentation"]>
+    } extends NonNullable<PluginRoute["presentation"]>
       ? true
       : false;
   const disallowed: [AllowsComposer, AllowsHttpGrouping] = [false, false];
   deepStrictEqual(disallowed, [false, false]);
 
-  const proposal: ConnectorProposal = {
+  const proposal: PluginProposal = {
     kind: "package",
     manifest: {
       format: 1,
@@ -335,7 +335,7 @@ test("source Chat read grouping travels with the card in the package preview", a
   equal(result.signatureRequired, true);
   equal(fetch.mock.callCount(), 1);
   const [url, request] = fetch.mock.calls[0].arguments;
-  equal(String(url), "https://platform.example/connector-packages/preview");
+  equal(String(url), "https://platform.example/plugin-packages/preview");
   deepStrictEqual(JSON.parse(String(request?.body)), proposal);
 });
 
@@ -350,13 +350,13 @@ test("only native source cards can bind a root-array result", () => {
     layout: "table",
     limit: 3,
     columns: [{ label: "Paper", property: "name", type: "text" }],
-  } satisfies ConnectorCardCollection;
-  const root = connectorCards.custom(header, [collection]);
-  const source: ConnectorSourcePresentation = { card: root };
-  const named = connectorCards.custom(header, [
+  } satisfies PluginCardCollection;
+  const root = pluginCards.custom(header, [collection]);
+  const source: PluginSourcePresentation = { card: root };
+  const named = pluginCards.custom(header, [
     { ...collection, field: "papers" },
   ]);
-  const http: ConnectorRoute = {
+  const http: PluginRoute = {
     method: "GET",
     effect: "read",
     path: "/papers",
@@ -371,21 +371,21 @@ test("only native source cards can bind a root-array result", () => {
   deepStrictEqual(http.presentation?.card?.blocks, [
     { ...collection, field: "papers" },
   ]);
-  const staticCard: ConnectorCard = connectorCards.custom(header, [
+  const staticCard: PluginCard = pluginCards.custom(header, [
     { kind: "text", text: "Bright white" },
   ]);
   deepStrictEqual(staticCard.blocks, [{ kind: "text", text: "Bright white" }]);
 
-  type AllowsRoot = typeof root extends ConnectorCard ? true : false;
+  type AllowsRoot = typeof root extends PluginCard ? true : false;
   type AllowsRootContinuation = typeof collection & {
     hasMoreField: string;
-  } extends ConnectorCardCollection
+  } extends PluginCardCollection
     ? true
     : false;
   type AllowsRootComposer = {
     card: typeof root;
     composer: { version: 1; fields: [] };
-  } extends ConnectorSourcePresentation
+  } extends PluginSourcePresentation
     ? true
     : false;
   const disallowed: [AllowsRoot, AllowsRootContinuation, AllowsRootComposer] = [
@@ -395,16 +395,16 @@ test("only native source cards can bind a root-array result", () => {
   ];
   deepStrictEqual(disallowed, [false, false, false]);
 
-  const sample: ConnectorSampleInput = {
+  const sample: PluginSampleInput = {
     operation: "list_papers",
     result: { rows: [{ name: "Cotton cover" }] },
   };
   deepStrictEqual(sample.result, { rows: [{ name: "Cotton cover" }] });
 });
 
-test("structured connector adjustments preserve calendar dates, offsets and the reviewed resource choice", () => {
+test("structured plugin adjustments preserve calendar dates, offsets and the reviewed resource choice", () => {
   const calendarId = "06287179-ea13-4655-858d-96f24c443018";
-  const fields: ConnectorReview["interaction"]["fields"] = [
+  const fields: PluginReview["interaction"]["fields"] = [
     {
       key: "start",
       kind: "dateTime",
@@ -437,7 +437,7 @@ test("structured connector adjustments preserve calendar dates, offsets and the 
       options: [{ id: calendarId, label: "Studio calendar" }],
     },
   ];
-  const feedback = connectorComposerFeedback(
+  const feedback = pluginComposerFeedback(
     Object.fromEntries(
       fields.flatMap(({ key, value }) =>
         value === undefined ? [] : [[key, value] as const],
@@ -460,7 +460,7 @@ test("structured connector adjustments preserve calendar dates, offsets and the 
   });
 });
 
-const proposal: ConnectorProposal = {
+const proposal: PluginProposal = {
   kind: "package",
   manifest: {
     format: 1,
@@ -472,7 +472,7 @@ const proposal: ConnectorProposal = {
     operations: ["list_events"],
   },
 };
-const sample: ConnectorSampleInput = {
+const sample: PluginSampleInput = {
   operation: "list_events",
   input: {
     event: { attendees: [{ email: "avery@studio.example" }] },
@@ -499,7 +499,7 @@ test("package preview transports bounded nested sample rows", async ({
 }) => {
   const packages = new PlaybooksSDK({
     baseUrl: "https://platform.example",
-  }).workspaces.reference("workspace").connectorPackages;
+  }).workspaces.reference("workspace").pluginPackages;
   const fetch = mock.method(globalThis, "fetch", async () =>
     Response.json({ data: { sample } }),
   );
@@ -507,7 +507,7 @@ test("package preview transports bounded nested sample rows", async ({
   deepStrictEqual(response.sample, sample);
   equal(fetch.mock.callCount(), 1);
   const [url, request] = fetch.mock.calls[0].arguments;
-  equal(String(url), "https://platform.example/connector-packages/preview");
+  equal(String(url), "https://platform.example/plugin-packages/preview");
   equal(request?.method, "POST");
   deepStrictEqual(JSON.parse(String(request?.body)), { proposal, sample });
 });
@@ -515,7 +515,7 @@ test("package preview transports bounded nested sample rows", async ({
 test("package preview transports composite write fields and bounded reference lists", async ({
   mock,
 }) => {
-  const compositeProposal: ConnectorProposal = {
+  const compositeProposal: PluginProposal = {
     kind: "package",
     manifest: {
       ...proposal.manifest,
@@ -524,7 +524,7 @@ test("package preview transports composite write fields and bounded reference li
       operations: ["execute"],
     },
   };
-  const composite: ConnectorSampleInput = {
+  const composite: PluginSampleInput = {
     operation: "execute",
     input: {
       resource: "composite",
@@ -549,7 +549,7 @@ test("package preview transports composite write fields and bounded reference li
   };
   const packages = new PlaybooksSDK({
     baseUrl: "https://platform.example",
-  }).workspaces.reference("workspace").connectorPackages;
+  }).workspaces.reference("workspace").pluginPackages;
   const fetch = mock.method(globalThis, "fetch", async () =>
     Response.json({ data: { sample: composite } }),
   );
@@ -563,7 +563,7 @@ test("package preview transports composite write fields and bounded reference li
   });
 });
 
-const validation: ConnectorProposalValidation = {
+const validation: PluginProposalValidation = {
   kind: "validation",
   status: "passed",
   evidence: "static",
@@ -585,7 +585,7 @@ test("package validation is scoped, bounded and rejects missing or mislabeled ev
 }) => {
   const packages = new PlaybooksSDK({
     baseUrl: "https://platform.example",
-  }).workspaces.reference("workspace").connectorPackages;
+  }).workspaces.reference("workspace").pluginPackages;
   const fetch = mock.method(globalThis, "fetch", async () =>
     Response.json({ data: validation }),
   );
@@ -595,7 +595,7 @@ test("package validation is scoped, bounded and rejects missing or mislabeled ev
   deepStrictEqual(await packages.validate(proposal, [sample]), validation);
   equal(fetch.mock.callCount(), 1);
   const [url, request] = fetch.mock.calls[0].arguments;
-  equal(String(url), "https://platform.example/connector-packages/preview");
+  equal(String(url), "https://platform.example/plugin-packages/preview");
   equal(request?.method, "POST");
   equal(new Headers(request?.headers).get("workspace"), "workspace");
   deepStrictEqual(JSON.parse(String(request?.body)), {
@@ -616,12 +616,12 @@ test("package validation is scoped, bounded and rejects missing or mislabeled ev
 test("CLI emits validation JSON and exits 2 for a failed check without echoing the sample", (t) => {
   const home = mkdtempSync(join(tmpdir(), "clients-validation-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
-  const run = (report: ConnectorProposalValidation, code: number) => {
+  const run = (report: PluginProposalValidation, code: number) => {
     const input = report.samples.length
       ? { proposal, samples: [sample] }
       : proposal;
     const mock = `globalThis.fetch = async (url, request) => {
-      if (url.pathname !== "/connector-packages/preview" || request.method !== "POST" ||
+      if (url.pathname !== "/plugin-packages/preview" || request.method !== "POST" ||
           !JSON.parse(request.body).validate) throw Error("Unexpected request");
       return Response.json({ data: ${JSON.stringify(report)} });
     }`;
@@ -632,7 +632,7 @@ test("CLI emits validation JSON and exits 2 for a failed check without echoing t
         "data:text/javascript," + encodeURIComponent(mock),
         "packages/cli/dist/index.cjs",
         "workspace",
-        "connector-packages",
+        "plugin-packages",
         "validate",
         "--workspace",
         "one",
@@ -693,8 +693,8 @@ test("an encoded-grid publication preview identifies the prerequisite preview op
 }) => {
   const packages = new PlaybooksSDK({
     baseUrl: "https://platform.example",
-  }).workspaces.reference("workspace").connectorPackages;
-  const response: ConnectorPackagePreview = {
+  }).workspaces.reference("workspace").pluginPackages;
+  const response: PluginPackagePreview = {
     uuid: "f7e9ebc0-9aa9-4cfa-83d8-537dc9bdfb30",
     digest: "a".repeat(64),
     requestId: "eee40145-3bb4-4b72-8c6e-1f9dde2e7096",

@@ -1,13 +1,12 @@
 import { Collection } from 'src/collection.js';
 import { Commands } from 'src/commands.js';
-import { ConnectorPackages } from 'src/connector-packages.js';
-import { Connectors } from 'src/connectors.js';
 import { CustomerArtifacts } from 'src/customer-artifacts.js';
 import { PlaybooksError } from 'src/error.js';
 import { ConversationPlans, FileSystem } from 'src/file-system.js';
 import { Files } from 'src/files.js';
 import { Inbox } from 'src/inbox.js';
 import { Conversation, Conversations, Runs } from 'src/operators.js';
+import { PluginPackages } from 'src/plugin-packages.js';
 import { Projects } from 'src/project.js';
 import { action, get, identifier, listing, record, Resource } from 'src/resource.js';
 import type { SiteData } from 'src/sites.js';
@@ -43,6 +42,7 @@ import type {
 	WorkspaceUpdate,
 } from 'src/types.js';
 import { Workers } from 'src/workers.js';
+import { WorkspaceConnections } from 'src/workspace-connections.js';
 
 export interface Workspace extends Readonly<WorkspaceData> {
 	readonly uuid: string;
@@ -190,11 +190,11 @@ export class Workspace extends Resource<WorkspaceData> {
 	get mcps() {
 		return { list: (options?: ListOptions) => listing(this.#transport, '/mcps', options) };
 	}
-	get connectorPackages() {
-		return new ConnectorPackages(this.#transport);
+	get pluginPackages() {
+		return new PluginPackages(this.#transport);
 	}
-	get connectors() {
-		return new Connectors(this.#transport);
+	get connections() {
+		return new WorkspaceConnections(this.#transport);
 	}
 	get secrets() {
 		return { list: (options?: ListOptions) => listing(this.#transport, '/secrets', options) };

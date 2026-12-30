@@ -17,7 +17,7 @@
     "release:prepare": "node scripts/prepare-release.mjs",
     "prepare": "husky",
     "test:compile": "tsc -p tests/tsconfig.json",
-    "test": "pnpm build && pnpm test:compile && node --test .test-dist/connector-cards.test.js && node scripts/run-tests.mjs run",
+    "test": "pnpm build && pnpm test:compile && node --test .test-dist/plugin-cards.test.js && node scripts/run-tests.mjs run",
     "test:setup": "pnpm build && pnpm test:compile && node scripts/run-tests.mjs setup",
     "test:check": "pnpm test:compile && node scripts/run-tests.mjs check",
     "test:cleanup": "pnpm test:compile && node scripts/run-tests.mjs cleanup",

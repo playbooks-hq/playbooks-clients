@@ -6,21 +6,21 @@ from playbooks_sdk.resource import Data
 CollaborativeProvider = Literal["slack", "teams", "discord"]
 
 
-def collaborative_account(provider: CollaborativeProvider, workspace_connector_id: int) -> str:
+def collaborative_account(provider: CollaborativeProvider, workspace_connection_id: int) -> str:
     if provider not in ("slack", "teams", "discord"):
         raise PlaybooksError(422, "Choose Slack, Microsoft Teams, or Discord.")
-    if type(workspace_connector_id) is not int or workspace_connector_id < 1:
-        raise PlaybooksError(422, "Choose a valid Workspace connector account.")
-    return f"/connectors/{provider}/{workspace_connector_id}"
+    if type(workspace_connection_id) is not int or workspace_connection_id < 1:
+        raise PlaybooksError(422, "Choose a valid Workspace Connection.")
+    return f"/plugins/{provider}/{workspace_connection_id}"
 
 
-ConnectorCardView = Literal[
+PluginCardView = Literal[
     "line", "area", "bar", "sparkline", "comparison", "donut", "progress", "table"
 ]
-ConnectorCardAction = Literal["refresh", "expand", "download", "artifact", "source"]
+PluginCardAction = Literal["refresh", "expand", "download", "artifact", "source"]
 
 
-class ConnectorCardUnitBinding(TypedDict):
+class PluginCardUnitBinding(TypedDict):
     """Bind a unit to a result string, with at most one child lookup."""
 
     source: Literal["result"]
@@ -28,15 +28,15 @@ class ConnectorCardUnitBinding(TypedDict):
     property: NotRequired[str]
 
 
-class ConnectorCardVisualization(TypedDict):
+class PluginCardVisualization(TypedDict):
     """Render a bounded table. The first view opens by default."""
 
-    views: list[ConnectorCardView]
+    views: list[PluginCardView]
     labelColumn: int
     valueColumn: int
     summary: Literal["last", "sum"]
     showChange: NotRequired[Literal[False]]
-    unit: NotRequired[str | ConnectorCardUnitBinding]
+    unit: NotRequired[str | PluginCardUnitBinding]
     goal: NotRequired[float]
     seriesColumn: NotRequired[int]
     ranges: NotRequired[list[int]]
@@ -44,15 +44,15 @@ class ConnectorCardVisualization(TypedDict):
     gapAfterMs: NotRequired[int]
 
 
-class _ConnectorCardSourceField(TypedDict):
+class _PluginCardSourceField(TypedDict):
     field: str
 
 
-class ConnectorCardSourceLink(TypedDict):
+class PluginCardSourceLink(TypedDict):
     """Declare a read's Source destination on its approved HTTPS host."""
 
     host: str
-    path: list[str | _ConnectorCardSourceField]
+    path: list[str | _PluginCardSourceField]
 
 
 class _CollectionSort(TypedDict):
@@ -77,25 +77,25 @@ class _CollectionUnixTime(TypedDict):
     unit: Literal["seconds", "milliseconds"]
 
 
-ConnectorCardCollectionCellTransform: TypeAlias = _CollectionScale | _CollectionUnixTime
+PluginCardCollectionCellTransform: TypeAlias = _CollectionScale | _CollectionUnixTime
 
 
-class ConnectorCardCollectionTransform(TypedDict, total=False):
+class PluginCardCollectionTransform(TypedDict, total=False):
     """Transform up to 2,000 result rows before applying the card's display limit."""
 
     rows: Literal["parallel"]
     sort: _CollectionSort
     window: _CollectionWindow
-    cells: list[ConnectorCardCollectionCellTransform]
+    cells: list[PluginCardCollectionCellTransform]
 
 
-class ConnectorReadCardOptions(TypedDict, total=False):
+class PluginReadCardOptions(TypedDict, total=False):
     """Optional presentation fields to include in a version-one read card."""
 
-    visualization: ConnectorCardVisualization
-    actions: list[ConnectorCardAction]
+    visualization: PluginCardVisualization
+    actions: list[PluginCardAction]
     attribution: str
-    sourceLink: ConnectorCardSourceLink
+    sourceLink: PluginCardSourceLink
 
 
 class PackageProposal(TypedDict):
@@ -108,10 +108,10 @@ class ClaimProposal(TypedDict):
     claim: Data
 
 
-ConnectorProposal: TypeAlias = PackageProposal | ClaimProposal
+PluginProposal: TypeAlias = PackageProposal | ClaimProposal
 
 
-class ConnectorProposalDiagnostic(TypedDict):
+class PluginProposalDiagnostic(TypedDict):
     code: Literal[
         "manifest_invalid",
         "source_revision_changed",
@@ -129,7 +129,7 @@ class ConnectorProposalDiagnostic(TypedDict):
     route: NotRequired[str]
 
 
-class ConnectorSampleValidation(TypedDict):
+class PluginSampleValidation(TypedDict):
     index: int
     operation: NotRequired[str]
     evidence: Literal["inert_sample"]
@@ -137,7 +137,7 @@ class ConnectorSampleValidation(TypedDict):
     code: NotRequired[Literal["sample_invalid", "sample_unavailable", "sample_incomplete"]]
 
 
-class ConnectorProposalValidation(TypedDict):
+class PluginProposalValidation(TypedDict):
     """Status covers static checks only. Inspect each sample separately."""
 
     kind: Literal["validation"]
@@ -145,20 +145,20 @@ class ConnectorProposalValidation(TypedDict):
     evidence: Literal["static"]
     sourceRevision: str | None
     digest: str | None
-    diagnostics: list[ConnectorProposalDiagnostic]
-    samples: list[ConnectorSampleValidation]
+    diagnostics: list[PluginProposalDiagnostic]
+    samples: list[PluginSampleValidation]
 
 
-def validation_request(proposal: ConnectorProposal, samples: list[Data] | None) -> Data:
+def validation_request(proposal: PluginProposal, samples: list[Data] | None) -> Data:
     body: Data = {"validate": True, "proposal": proposal}
     if samples is not None:
         if not isinstance(samples, list) or len(samples) > 6:
-            raise PlaybooksError(422, "Provide an array of up to six connector samples.")
+            raise PlaybooksError(422, "Provide an array of up to six plugin samples.")
         body["samples"] = samples
     return body
 
 
-def validation_report(data: object, count: int) -> ConnectorProposalValidation:
+def validation_report(data: object, count: int) -> PluginProposalValidation:
     if (
         not isinstance(data, dict)
         or data.get("kind") != "validation"
@@ -175,35 +175,61 @@ def validation_report(data: object, count: int) -> ConnectorProposalValidation:
             for index, sample in enumerate(data["samples"])
         )
     ):
-        raise PlaybooksError(502, "The server returned an invalid connector validation report.")
-    return cast(ConnectorProposalValidation, data)
+        raise PlaybooksError(502, "The server returned an invalid plugin validation report.")
+    return cast(PluginProposalValidation, data)
 
 
-class ConnectorSubmission(TypedDict):
-    proposal: ConnectorProposal
+class PluginSubmission(TypedDict):
+    proposal: PluginProposal
     digest: str
     signature: NotRequired[str]
 
 
-class ConnectorPackageTarget(TypedDict):
+class PluginPackageTarget(TypedDict):
     uuid: str
     digest: str
 
 
-class ConnectorPackageInvocation(ConnectorPackageTarget):
+class PluginPackageConnection(TypedDict):
+    connectionId: str
+    revision: str
+    name: str
+    chat: bool
+
+
+class PluginPackageEntry(PluginPackageTarget):
+    key: str
+    state: str
+    sourceRevision: NotRequired[str | None]
+    installed: bool
+    connections: list[PluginPackageConnection]
+    previous: str | None
+    eligible: bool
+    changed: list[str]
+    added: list[str]
+    removed: list[str]
+    mine: bool
+    proposal: NotRequired[PluginProposal]
+
+
+class PluginPackageInvocation(PluginPackageTarget):
+    """Supply both connectionId and revision for an authenticated operation."""
+
     requestId: str
     operation: str
     input: dict[str, str | int | float | bool]
+    connectionId: NotRequired[str]
+    revision: NotRequired[str]
     confirmation: NotRequired[str]
 
 
-class InstallPackage(ConnectorPackageTarget):
+class InstallPackage(PluginPackageTarget):
     action: Literal["install"]
     previous: str | None
 
 
-class ManagePackage(ConnectorPackageTarget):
+class ManagePackage(PluginPackageTarget):
     action: Literal["share", "remove", "withdraw"]
 
 
-ConnectorPackageAction: TypeAlias = InstallPackage | ManagePackage
+PluginPackageAction: TypeAlias = InstallPackage | ManagePackage

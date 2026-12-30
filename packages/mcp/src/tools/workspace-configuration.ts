@@ -22,7 +22,7 @@ export const workspaceConfigurationTools: ToolDefinition[] = [
 		const bind = operation === 'bind-conversation';
 		const disconnect = operation === 'disconnect-conversation';
 		return {
-			command: `workspace connector ${operation}`,
+			command: `workspace connection ${operation}`,
 			description,
 			toolset: 'workspace',
 			readOnly: !bind && !disconnect,
@@ -30,7 +30,7 @@ export const workspaceConfigurationTools: ToolDefinition[] = [
 			options: {
 				workspace: { flag: 'workspace', description: 'Explicit Workspace UUID.', required: true },
 				provider: { flag: 'provider', description: 'slack, teams, or discord.', required: true },
-				account: { flag: 'account', description: 'Workspace connector account ID.', kind: 'number', required: true },
+				account: { flag: 'account', description: 'Workspace Connection ID.', kind: 'number', required: true },
 				...(bind || disconnect
 					? { confirm: { flag: 'yes', description: 'Confirm the reviewed change.', kind: 'boolean' } }
 					: {}),
@@ -265,7 +265,7 @@ export const workspaceConfigurationTools: ToolDefinition[] = [
 		},
 	},
 	{
-		command: 'workspace connectors',
+		command: 'workspace connections',
 		description: 'List Workspace connections. Shared conversation accounts use serviceTarget operator.channels.',
 		toolset: 'workspace',
 		readOnly: true,

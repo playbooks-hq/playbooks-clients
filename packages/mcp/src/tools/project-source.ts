@@ -33,7 +33,7 @@ export const projectSourceTools: ToolDefinition[] = [
 			'provider',
 			'githubInstallationId',
 			'githubRepositoryId',
-			'workspaceConnectorId',
+			'workspaceConnectionId',
 			'workspace',
 			'repository',
 			'repositoryId',
