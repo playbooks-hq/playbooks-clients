@@ -5,6 +5,7 @@ from playbooks_sdk.plugins import (
     PluginPackageAction,
     PluginPackageEntry,
     PluginPackageInvocation,
+    PluginPackageReceiptHistoryEntry,
     PluginProposal,
     PluginProposalValidation,
     PluginSubmission,
@@ -91,8 +92,8 @@ class PluginPackages(Endpoint):
         result: Data = self._action(f"{self._path}/execute", "POST", dict(data))
         return result
 
-    def receipts(self, key: str | None = None) -> list[Data]:
-        result: list[Data] = (
+    def receipts(self, key: str | None = None) -> list[PluginPackageReceiptHistoryEntry]:
+        result: list[PluginPackageReceiptHistoryEntry] = (
             self._transport.request(f"{self._path}/receipts", params={"key": key})
         )["data"]
         return result

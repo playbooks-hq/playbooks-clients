@@ -342,8 +342,19 @@ const history = [
   },
   {
     ...execution,
+    ...connectionEvidence,
     createdAt: "2026-01-11T09:00:00Z",
     state: receipt.state,
+    effect: "standard",
+  },
+  {
+    ...execution,
+    requestId: "authored-fixture-reservation",
+    connectionId: "-42",
+    connectionName: "Events inbox",
+    revision: "opaque-authored-revision",
+    createdAt: "2026-01-12T09:00:00Z",
+    state: "acknowledged",
     effect: "standard",
   },
 ];

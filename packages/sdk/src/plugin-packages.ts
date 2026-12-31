@@ -205,6 +205,12 @@ export type PluginPackageReceipt = PluginExecution & {
 	result: unknown;
 	card?: PluginCard<string>;
 };
+/** The admitted Connection is optional for unbound operations and older receipts. IDs and revisions are opaque. */
+export type PluginPackageReceiptHistoryEntry = PluginExecution & {
+	createdAt: string;
+	state: 'pending' | 'acknowledged' | 'consumed' | 'rejected' | 'submitted' | 'unconfirmed';
+	effect: string;
+};
 type ExampleValue = string | number | boolean | null;
 type ExamplePreviousDepth = [never, 0, 1, 2, 3, 4, 5];
 type ExampleNode<Depth extends 0 | 1 | 2 | 3 | 4 | 5 | 6> =
@@ -375,15 +381,7 @@ export class PluginPackages {
 	async submit(input: { proposal: PluginProposal; digest: string; signature?: string }) {
 		return (await this.#transport.request('/plugin-packages/submit', 'POST', input)).data;
 	}
-	async receipts(key?: string): Promise<
-		Array<
-			PluginExecution & {
-				createdAt: string;
-				state: 'pending' | 'acknowledged' | 'consumed' | 'rejected' | 'submitted' | 'unconfirmed';
-				effect: string;
-			}
-		>
-	> {
+	async receipts(key?: string): Promise<PluginPackageReceiptHistoryEntry[]> {
 		return (await this.#transport.request('/plugin-packages/receipts', 'GET', undefined, key ? { key } : {})).data;
 	}
 	/** Official HTTP and authenticated operations require a connection pin. Keep both pins for confirmation. */

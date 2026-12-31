@@ -157,6 +157,26 @@ preview = {
     "revision": connection["revision"],
 }
 confirmed = {**preview, "confirmation": "exact-preview"}
+legacy_receipt = {
+    **target,
+    "requestId": "legacy-request",
+    "key": "calendar",
+    "version": "1.0.0",
+    "operation": "list",
+    "createdAt": "2026-10-30T00:00:00.000Z",
+    "state": "acknowledged",
+    "effect": "read",
+}
+receipt_history = [
+    {
+        **legacy_receipt,
+        "requestId": "attributed-request",
+        "connectionId": "-42",
+        "connectionName": "Packing reports at dispatch",
+        "revision": "opaque-authored-revision",
+    },
+    legacy_receipt,
+]
 change = {
     "action": "update",
     "expectedRevision": 3,
@@ -178,6 +198,8 @@ def handle(request):
         return httpx.Response(204)
     if request.url.path == "/plugin-packages" and request.method == "GET":
         data = [installed]
+    elif request.url.path == "/plugin-packages/receipts":
+        data = receipt_history
     elif request.url.path == "/plugin-packages/preview" and body.get("validate"):
         data = validation
         if body.get("samples"):
@@ -238,7 +260,7 @@ async def exercise(client):
     await resolve(packages.manage(install))
     await resolve(packages.execute(preview))
     await resolve(packages.execute(confirmed))
-    assert await resolve(packages.receipts("calendar")) == [{"id": 12}]
+    assert await resolve(packages.receipts("calendar")) == receipt_history
     domain = await resolve(workspace.domains.verify("domain-one"))
     assert not domain["verified"] and domain["tasks"]["verification"]["type"] == "TXT"
     await resolve(

@@ -223,6 +223,22 @@ class PluginPackageInvocation(PluginPackageTarget):
     confirmation: NotRequired[str]
 
 
+class PluginPackageReceiptHistoryEntry(PluginPackageTarget):
+    """Connection attribution is optional. IDs and revisions are opaque strings."""
+
+    requestId: str
+    key: str
+    version: str
+    operation: str
+    createdAt: str
+    state: Literal["pending", "acknowledged", "consumed", "rejected", "submitted", "unconfirmed"]
+    effect: str
+    connectionId: NotRequired[str]
+    connectionName: NotRequired[str]
+    revision: NotRequired[str]
+    presentation: NotRequired[dict[str, object]]
+
+
 class InstallPackage(PluginPackageTarget):
     action: Literal["install"]
     previous: str | None
