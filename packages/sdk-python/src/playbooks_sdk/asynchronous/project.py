@@ -3,6 +3,7 @@ from typing import Any, Self, cast
 from playbooks_sdk.asynchronous.content import Artifacts, ProjectSources
 from playbooks_sdk.asynchronous.core import (
     Collection,
+    EditableResource,
     Endpoint,
     Library,
     Listing,
@@ -14,6 +15,7 @@ from playbooks_sdk.asynchronous.managed_agents import ManagedAgentBuilderConvers
 from playbooks_sdk.asynchronous.operators import ProjectConversations, Runs
 from playbooks_sdk.asynchronous.workers import Workers
 from playbooks_sdk.error import PlaybooksError
+from playbooks_sdk.plugins import ProjectAgentCreate, ProjectAgentUpdate, ProjectPluginReleaseUpdate
 from playbooks_sdk.resource import (
     ApiResponse,
     Data,
@@ -28,6 +30,19 @@ from playbooks_sdk.transport import AsyncTransport as Transport
 
 class ProjectAgents(Collection):
     update_method = "PATCH"
+
+    async def create(self, data: Data | ProjectAgentCreate) -> EditableResource:
+        return await super().create(dict(data))
+
+    async def update(self, id: Identifier, data: Data | ProjectAgentUpdate) -> EditableResource:
+        return await super().update(id, dict(data))
+
+
+class ProjectPlugins(Listing):
+    async def update(self, id: Identifier, data: ProjectPluginReleaseUpdate) -> Data:
+        """Select or clear one reviewed release for an independent Project Sandbox assignment."""
+        result: Data = await self._action(f"{self._path}/{identifier(id)}", "PUT", dict(data))
+        return result
 
 
 class ProjectTests(Endpoint):
@@ -305,8 +320,8 @@ class Project(Resource):
         return Listing(self._transport, f"{self._path}/resource-mcps")
 
     @property
-    def plugins(self) -> Listing:
-        return Listing(self._transport, f"{self._path}/plugins")
+    def plugins(self) -> ProjectPlugins:
+        return ProjectPlugins(self._transport, f"{self._path}/plugins")
 
     @property
     def files(self) -> Files:

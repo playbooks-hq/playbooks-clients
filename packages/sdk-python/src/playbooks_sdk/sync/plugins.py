@@ -7,6 +7,7 @@ from playbooks_sdk.plugins import (
     PluginPackageInvocation,
     PluginPackageReceiptHistoryEntry,
     PluginProposal,
+    PluginProposalPreview,
     PluginProposalValidation,
     PluginSubmission,
     collaborative_account,
@@ -66,9 +67,11 @@ class PluginPackages(Endpoint):
         )["data"]
         return result
 
-    def preview(self, proposal: PluginProposal, sample: Data | None = None) -> Data:
+    def preview(
+        self, proposal: PluginProposal, sample: Data | None = None
+    ) -> PluginProposalPreview:
         body: Data = dict(proposal) if sample is None else {"proposal": proposal, "sample": sample}
-        result: Data = self._action(f"{self._path}/preview", "POST", body)
+        result: PluginProposalPreview = self._action(f"{self._path}/preview", "POST", body)
         return result
 
     def validate(

@@ -88,6 +88,18 @@ export function pluginResourceChoice(choice: Omit<PluginResourceChoice, 'version
 }
 
 type WritePresentation = PluginPresentation & { group?: never };
+export type PluginHttpMapping = {
+	/** Map a declared non-path input onto a named provider query or JSON field. */
+	request?: Record<string, string>;
+} & (
+	| {
+			/** Project result aliases from own-field paths. Paths have at most six segments. */
+			response: Record<string, string[]>;
+			/** Copy the opaque next cursor into nextCursor for a caller-managed GET. */
+			pagination?: { inputField: string; resultPath: string[] };
+	  }
+	| { response?: never; pagination?: never }
+);
 export type PluginRoute = {
 	path: string;
 	fields?: string[];
@@ -95,12 +107,14 @@ export type PluginRoute = {
 	| {
 			method: 'GET';
 			effect: 'read';
+			mapping?: PluginHttpMapping;
 			presentation?: PluginPresentation & { composer?: never };
 			resourceChoice?: never;
 	  }
 	| ({
 			method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 			effect: 'standard' | 'destructive' | 'external_irreversible';
+			mapping?: PluginHttpMapping & { pagination?: never };
 	  } & (
 			| { resourceChoice?: never; presentation?: WritePresentation }
 			| { resourceChoice: PluginResourceChoice; presentation: WritePresentation & { card: PluginCard } }
@@ -115,8 +129,12 @@ export type PluginSourcePresentation =
 			/** Override display only for native Chat reads with a source-declared group. */
 			grouping?: 'individual' | 'grouped';
 	  };
+export type PluginTrustedConsumer = 'chat' | 'project_operator' | 'application' | 'agent';
+/** A consumer ceiling on a signed Official native release. Review and live grants still apply. */
+export type PluginTrustedConsumers = { consumers: Record<string, PluginTrustedConsumer[]> };
 export type PluginManifest = {
 	sourceRevision?: string;
+	packageFilesDigest?: string;
 	format: 1;
 	key: string;
 	version: string;
@@ -125,6 +143,7 @@ export type PluginManifest = {
 	description: string;
 	operations: string[];
 	presentations?: Record<string, PluginSourcePresentation>;
+	trusted?: PluginTrustedConsumers;
 	publisher?: PluginPublisher;
 	evidence?: { operations: Record<string, string>; gallery: string[] };
 	http?: {
@@ -137,8 +156,9 @@ export type PluginManifest = {
 		routes: Record<string, PluginRoute>;
 	};
 };
+export type PluginPackageProposal = { kind: 'package'; manifest: PluginManifest };
 export type PluginProposal =
-	| { kind: 'package'; manifest: PluginManifest }
+	| PluginPackageProposal
 	| {
 			kind: 'claim';
 			claim: {
@@ -162,11 +182,70 @@ export type PluginPackageEntry = PluginPackageTarget & {
 	connections: PluginPackageConnection[];
 	previous: string | null;
 	eligible: boolean;
-	changed: string[];
-	added: string[];
-	removed: string[];
 	mine: boolean;
 	proposal?: PluginProposal;
+} & PluginOperationDiff;
+/** Server comparison against the relevant prior installed revision. */
+export type PluginOperationDiff = {
+	added: string[];
+	changed: string[];
+	removed: string[];
+	consumerChanges?: { operation: string; added: PluginTrustedConsumer[]; removed: PluginTrustedConsumer[] }[];
+};
+/** Declared evidence capability for a native write, independent of a request result. */
+export type PluginWriteEvidence = {
+	registration: {
+		executor: 'registered_operation' | 'workspace_adapter';
+		readbackPlan: boolean;
+		interruptedObserver: boolean;
+	};
+	immediate: {
+		response:
+			| 'submitted'
+			| 'provider_response'
+			| 'conditional_submission'
+			| 'registered_acknowledgement'
+			| 'provider_response_checkpoint'
+			| 'observed_after_submission'
+			| 'checked_batch_response'
+			| 'handler_response';
+		verification: 'none' | 'checked_response' | 'adapter_readback' | 'conditional_adapter_readback';
+	};
+	interruptedRecovery:
+		| { mode: 'none' }
+		| { mode: 'response_checkpoint' | 'registered_observer' | 'local_finalization_checkpoint'; method: string };
+	conditionalCallback: 'none' | 'signed_provider_event';
+	retryUncertain: false;
+};
+
+/** An inventory declaration. It does not establish entitlement or live acceptance. */
+export type PluginToolDescriptor = {
+	id: string;
+	operation: string;
+	name: string;
+	description: string;
+	consumers: string[];
+	effect: PluginRoute['effect'] | 'provider_managed';
+	access: {
+		authentication: string;
+		scopeBasis: 'plugin_declaration';
+		scopes: string[];
+		connectionRequired: boolean;
+		connectionScope: string | null;
+		assignmentScope: string | null;
+	};
+	approval: { mode: 'consumer_policy' | 'explicit_request'; consequential: boolean | null };
+	verification: {
+		method: string;
+		independentRecovery: boolean | null;
+		acknowledgement: string | null;
+		liveAcceptance: 'not_established';
+		conditionalMethod?: string;
+		requiresSignedCallback?: boolean;
+		responseEvidence?: string;
+		recoveryEvidence?: string;
+		writeEvidence?: PluginWriteEvidence;
+	};
 };
 export type PluginPackageInvocation = PluginPackageTarget & {
 	operation: string;
@@ -269,6 +348,7 @@ export type PluginProposalValidation = {
 	digest: string | null;
 	diagnostics: PluginProposalDiagnostic[];
 	samples: PluginSampleValidation[];
+	tools?: PluginToolDescriptor[];
 };
 export type PluginProposalPreview = {
 	key: string;
@@ -290,6 +370,8 @@ export type PluginProposalPreview = {
 		effect: string;
 		method?: PluginRoute['method'];
 		path?: string;
+		mapping?: PluginHttpMapping;
+		trustedConsumers?: PluginTrustedConsumer[];
 		presentation?: PluginPresentation | PluginSourcePackage['operations'][number]['presentation'];
 		routes?: string[];
 		executionOwners?: Record<string, string>;
@@ -299,10 +381,8 @@ export type PluginProposalPreview = {
 	sourcePackage?: Omit<PluginSourcePackage, 'published' | 'ownership'>;
 	sampleOperations?: string[];
 	sample?: PluginPackageSample;
-	added?: string[];
-	changed?: string[];
-	removed?: string[];
-};
+	tools?: PluginToolDescriptor[];
+} & Partial<PluginOperationDiff>;
 export type PluginSourcePackage = {
 	format: 1;
 	status: 'active';
@@ -340,6 +420,101 @@ export type PluginSourcePackage = {
 		verification: Record<string, unknown> | null;
 	}[];
 };
+
+export type PluginSourceDraft = Pick<
+	PluginManifest,
+	'version' | 'description' | 'packageFilesDigest' | 'presentations' | 'trusted' | 'evidence'
+> & {
+	name?: string;
+	publisher: PluginPublisher;
+	operations: readonly string[];
+};
+
+export type PluginNativeSourceProposal = PluginPackageProposal & {
+	manifest: PluginManifest & { audience: 'official'; sourceRevision: string; http?: never; publisher: PluginPublisher };
+};
+
+/** Prepare an Official native draft from an exact source revision and an explicit operation subset. */
+export function pluginSourceProposal(
+	source: Pick<PluginSourcePackage, 'status' | 'key' | 'name' | 'sourceRevision'> & {
+		operations: readonly { name: string; routes: readonly string[] }[];
+	},
+	{
+		version,
+		description,
+		name = source?.name,
+		publisher,
+		operations,
+		packageFilesDigest,
+		presentations,
+		trusted,
+		evidence,
+	}: PluginSourceDraft,
+): PluginNativeSourceProposal {
+	if (
+		source?.status !== 'active' ||
+		typeof source.key !== 'string' ||
+		!source.key.trim() ||
+		typeof source.sourceRevision !== 'string' ||
+		!/^[a-f0-9]{64}$/.test(source.sourceRevision) ||
+		!Array.isArray(source.operations)
+	)
+		throw new PlaybooksError(422, 'Supply an active plugin source with its exact source revision.');
+	const routed = new Set(
+		source.operations.filter(operation => Array.isArray(operation?.routes) && operation.routes.length).map(o => o.name),
+	);
+	if (
+		!Array.isArray(operations) ||
+		!operations.length ||
+		operations.length > 120 ||
+		new Set(operations).size !== operations.length ||
+		operations.some(operation => typeof operation !== 'string' || !routed.has(operation))
+	)
+		throw new PlaybooksError(422, 'Choose distinct operations with delivery routes in this source revision.');
+	const selected = new Set(operations);
+	if (
+		Object.keys(presentations ?? {}).some(operation => !selected.has(operation)) ||
+		Object.keys(evidence?.operations ?? {}).some(operation => !selected.has(operation))
+	)
+		throw new PlaybooksError(422, 'Use only selected operations in source proposal declarations.');
+	if (trusted) {
+		const entries = Object.entries(trusted.consumers ?? {});
+		const consumers = new Set(['chat', 'project_operator', 'application', 'agent']);
+		if (
+			entries.length !== selected.size ||
+			entries.some(
+				([operation, values]) =>
+					!selected.has(operation) ||
+					!Array.isArray(values) ||
+					!values.length ||
+					new Set(values).size !== values.length ||
+					values.some(value => !consumers.has(value)),
+			)
+		)
+			throw new PlaybooksError(422, 'Declare distinct trusted consumers for every selected operation.');
+	}
+	if (typeof name !== 'string' || !name.trim())
+		throw new PlaybooksError(422, 'Provide a name for the source proposal.');
+	return {
+		kind: 'package',
+		manifest: {
+			format: 1,
+			key: source.key,
+			sourceRevision: source.sourceRevision,
+			name,
+			version,
+			description,
+			audience: 'official',
+			operations: [...operations],
+			publisher,
+			...(packageFilesDigest !== undefined && { packageFilesDigest }),
+			...(presentations && { presentations }),
+			...(trusted && { trusted }),
+			...(evidence && { evidence }),
+		},
+	};
+}
+
 export class PluginPackages {
 	#transport: Transport;
 	constructor(transport: Transport) {

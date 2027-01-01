@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from typing import Any, Literal, Self, cast
 
 from playbooks_sdk.error import PlaybooksError
+from playbooks_sdk.plugins import AgentPluginBinding, SiteConnectionReleaseUpdate
 from playbooks_sdk.resource import ApiResponse, Data, Identifier, Resource, identifier, query_params
 from playbooks_sdk.sync.core import Endpoint, ReadCollection, ReadEndpoint
 from playbooks_sdk.sync.managed_agents import ManagedAgentBuilderConversations
@@ -71,7 +72,7 @@ class SiteAgents(ReadCollection):
         *,
         expected_revision: int,
         enabled: bool | None = None,
-        bindings: Sequence[Data] | None = None,
+        bindings: Sequence[Data | AgentPluginBinding] | None = None,
         mcp_bindings: Sequence[Data] | None = None,
         preparation: Literal["draft"] | None = None,
         expected_source_revision: int | None = None,
@@ -227,8 +228,8 @@ class Site(Resource):
     def create_connection(self, data: Data) -> Any:
         return self._site_action("connections", "POST", data)
 
-    def update_connection(self, id: Identifier, data: Data) -> Any:
-        return self._site_action(f"connections/{identifier(id)}", "PUT", data)
+    def update_connection(self, id: Identifier, data: Data | SiteConnectionReleaseUpdate) -> Any:
+        return self._site_action(f"connections/{identifier(id)}", "PUT", dict(data))
 
     def delete_connection(self, id: Identifier) -> Any:
         return self._site_action(f"connections/{identifier(id)}", "DELETE")

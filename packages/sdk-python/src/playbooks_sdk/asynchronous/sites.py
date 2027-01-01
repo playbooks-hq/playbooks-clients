@@ -6,6 +6,7 @@ from typing import Any, Literal, Self, cast
 from playbooks_sdk.asynchronous.core import Endpoint, ReadCollection, ReadEndpoint
 from playbooks_sdk.asynchronous.managed_agents import ManagedAgentBuilderConversations
 from playbooks_sdk.error import PlaybooksError
+from playbooks_sdk.plugins import AgentPluginBinding, SiteConnectionReleaseUpdate
 from playbooks_sdk.resource import ApiResponse, Data, Identifier, Resource, identifier, query_params
 from playbooks_sdk.transport import AsyncTransport as Transport
 
@@ -72,7 +73,7 @@ class SiteAgents(ReadCollection):
         *,
         expected_revision: int,
         enabled: bool | None = None,
-        bindings: Sequence[Data] | None = None,
+        bindings: Sequence[Data | AgentPluginBinding] | None = None,
         mcp_bindings: Sequence[Data] | None = None,
         preparation: Literal["draft"] | None = None,
         expected_source_revision: int | None = None,
@@ -236,8 +237,10 @@ class Site(Resource):
     async def create_connection(self, data: Data) -> Any:
         return await self._site_action("connections", "POST", data)
 
-    async def update_connection(self, id: Identifier, data: Data) -> Any:
-        return await self._site_action(f"connections/{identifier(id)}", "PUT", data)
+    async def update_connection(
+        self, id: Identifier, data: Data | SiteConnectionReleaseUpdate
+    ) -> Any:
+        return await self._site_action(f"connections/{identifier(id)}", "PUT", dict(data))
 
     async def delete_connection(self, id: Identifier) -> Any:
         return await self._site_action(f"connections/{identifier(id)}", "DELETE")

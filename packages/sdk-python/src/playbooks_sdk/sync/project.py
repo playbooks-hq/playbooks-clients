@@ -1,6 +1,7 @@
 from typing import Any, Self
 
 from playbooks_sdk.error import PlaybooksError
+from playbooks_sdk.plugins import ProjectAgentCreate, ProjectAgentUpdate, ProjectPluginReleaseUpdate
 from playbooks_sdk.resource import (
     ApiResponse,
     Data,
@@ -13,6 +14,7 @@ from playbooks_sdk.resource import (
 from playbooks_sdk.sync.content import Artifacts, ProjectSources
 from playbooks_sdk.sync.core import (
     Collection,
+    EditableResource,
     Endpoint,
     Library,
     Listing,
@@ -28,6 +30,19 @@ from playbooks_sdk.transport import Transport
 
 class ProjectAgents(Collection):
     update_method = "PATCH"
+
+    def create(self, data: Data | ProjectAgentCreate) -> EditableResource:
+        return super().create(dict(data))
+
+    def update(self, id: Identifier, data: Data | ProjectAgentUpdate) -> EditableResource:
+        return super().update(id, dict(data))
+
+
+class ProjectPlugins(Listing):
+    def update(self, id: Identifier, data: ProjectPluginReleaseUpdate) -> Data:
+        """Select or clear one reviewed release for an independent Project Sandbox assignment."""
+        result: Data = self._action(f"{self._path}/{identifier(id)}", "PUT", dict(data))
+        return result
 
 
 class ProjectTests(Endpoint):
@@ -297,8 +312,8 @@ class Project(Resource):
         return Listing(self._transport, f"{self._path}/resource-mcps")
 
     @property
-    def plugins(self) -> Listing:
-        return Listing(self._transport, f"{self._path}/plugins")
+    def plugins(self) -> ProjectPlugins:
+        return ProjectPlugins(self._transport, f"{self._path}/plugins")
 
     @property
     def files(self) -> Files:

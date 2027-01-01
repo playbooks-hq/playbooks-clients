@@ -6,14 +6,16 @@ import json
 from unittest.mock import patch
 
 import httpx
-
 from playbooks_sdk import (
     AsyncPlaybooksSDK,
-    PluginCardCollectionTransform,
-    PluginProposal,
-    PluginReadCardOptions,
     PlaybooksError,
     PlaybooksSDK,
+    PluginCardCollectionTransform,
+    PluginHttpMapping,
+    PluginProposal,
+    PluginReadCardOptions,
+    PluginToolDescriptor,
+    plugin_source_proposal,
 )
 
 card_options: PluginReadCardOptions = {
@@ -30,7 +32,10 @@ card_options: PluginReadCardOptions = {
     },
     "actions": ["expand", "download", "source"],
     "attribution": "Daily totals from the shipping desk.",
-    "sourceLink": {"host": "packing.example", "path": ["reports", {"field": "reportId"}]},
+    "sourceLink": {
+        "host": "packing.example",
+        "path": ["reports", {"field": "reportId"}],
+    },
 }
 packing_transform: PluginCardCollectionTransform = {
     "rows": "parallel",
@@ -89,6 +94,44 @@ proposal: PluginProposal = {
     },
 }
 sample = {"operation": "list", "input": {}}
+write_tool: PluginToolDescriptor = {
+    "id": "packing-progress/update_report",
+    "operation": "update_report",
+    "name": "Update packing report",
+    "description": "Update an existing packing report.",
+    "consumers": ["project_operator"],
+    "effect": "standard",
+    "access": {
+        "authentication": "apiKey",
+        "scopeBasis": "plugin_declaration",
+        "scopes": [],
+        "connectionRequired": True,
+        "connectionScope": "workspace",
+        "assignmentScope": "project",
+    },
+    "approval": {"mode": "consumer_policy", "consequential": False},
+    "verification": {
+        "method": "provider_acknowledgment",
+        "independentRecovery": False,
+        "acknowledgement": "observed_after_submission",
+        "liveAcceptance": "not_established",
+        "writeEvidence": {
+            "registration": {
+                "executor": "workspace_adapter",
+                "readbackPlan": False,
+                "interruptedObserver": False,
+            },
+            "immediate": {
+                "response": "observed_after_submission",
+                "verification": "adapter_readback",
+            },
+            "interruptedRecovery": {"mode": "none"},
+            "conditionalCallback": "none",
+            "retryUncertain": False,
+        },
+    },
+}
+
 preview_sample = {
     **sample,
     "result": {
@@ -105,7 +148,10 @@ resolved_card = {
             "kind": "table",
             "columns": ["Day", "Packed"],
             "columnTypes": ["timestamp", "number"],
-            "rows": [["2026-10-30T00:00:00.000Z", "24"], ["2026-10-31T00:00:00.000Z", "32"]],
+            "rows": [
+                ["2026-10-30T00:00:00.000Z", "24"],
+                ["2026-10-31T00:00:00.000Z", "32"],
+            ],
         }
     ],
 }
@@ -187,6 +233,99 @@ schedule = {
     "instructions": "Prepare an agenda",
     "targetConversationUuid": "thread",
 }
+source = {
+    "status": "active",
+    "key": "calendar",
+    "name": "Calendar",
+    "sourceRevision": "b" * 64,
+    "operations": [
+        {"name": "list", "routes": ["chat", "application/application_gateway"]},
+        {"name": "disabled", "routes": []},
+    ],
+}
+publisher = {
+    "organization": "Packing Desk",
+    "domain": "packing.example",
+    "support": "support@packing.example",
+    "publicKey": "z" * 43,
+}
+official = plugin_source_proposal(
+    source,
+    version="2.0.0",
+    description="Review packing calendars.",
+    publisher=publisher,
+    operations=["list"],
+    trusted={"consumers": {"list": ["application"]}},
+)
+assert official == {
+    "kind": "package",
+    "manifest": {
+        "format": 1,
+        "key": source["key"],
+        "name": source["name"],
+        "sourceRevision": source["sourceRevision"],
+        "version": "2.0.0",
+        "audience": "official",
+        "description": "Review packing calendars.",
+        "operations": ["list"],
+        "publisher": publisher,
+        "trusted": {"consumers": {"list": ["application"]}},
+    },
+}
+try:
+    plugin_source_proposal(
+        source,
+        version="2.0.0",
+        description="Review packing calendars.",
+        publisher=publisher,
+        operations=["disabled"],
+    )
+except PlaybooksError as error:
+    assert error.status == 422
+else:
+    raise AssertionError("An unrouted source operation should be rejected")
+mapping: PluginHttpMapping = {
+    "request": {"cursor": "page_token"},
+    "response": {"reports": ["data", "reports"]},
+    "pagination": {"inputField": "cursor", "resultPath": ["paging", "next"]},
+}
+mapped: PluginProposal = {
+    "kind": "package",
+    "manifest": {
+        "format": 1,
+        "key": "inventory-catalog",
+        "version": "1.0.0",
+        "name": "Inventory Catalog",
+        "description": "Review inventory.",
+        "audience": "private",
+        "operations": ["list"],
+        "http": {
+            "host": "inventory.example",
+            "authentication": "none",
+            "routes": {
+                "list": {
+                    "path": "/reports",
+                    "method": "GET",
+                    "effect": "read",
+                    "fields": ["cursor"],
+                    "mapping": mapping,
+                },
+            },
+        },
+    },
+}
+consumer_changes = [
+    {"operation": "list", "added": ["application"], "removed": ["chat"]}
+]
+reviewed_pin = {"uuid": target["uuid"], "digest": target["digest"]}
+project_selection = {
+    "revision": "project-revision",
+    "projectOperatorRelease": reviewed_pin,
+}
+site_selection = {"revision": "site-revision", "applicationRelease": None}
+agent_bindings = [
+    {"capability": "calendar", "pluginId": 12, "agentRelease": reviewed_pin}
+]
 requests = []
 
 
@@ -198,6 +337,8 @@ def handle(request):
         return httpx.Response(204)
     if request.url.path == "/plugin-packages" and request.method == "GET":
         data = [installed]
+    elif request.url.path == "/plugin-packages/sources":
+        data = [source]
     elif request.url.path == "/plugin-packages/receipts":
         data = receipt_history
     elif request.url.path == "/plugin-packages/preview" and body.get("validate"):
@@ -219,10 +360,18 @@ def handle(request):
             }
     elif request.url.path == "/plugin-packages/preview" and body.get("sample"):
         data = {"sample": {**preview_sample, "card": resolved_card}}
+    elif request.url.path == "/plugin-packages/preview" and body == official:
+        data = {
+            "revision": source["sourceRevision"],
+            "consumerChanges": consumer_changes,
+            "tools": [write_tool],
+        }
+    elif request.url.path == "/plugin-packages/preview" and body == mapped:
+        data = {"permissions": [{"mapping": mapping}]}
     elif request.url.path.endswith("/verify"):
         data = {"verified": False, "tasks": {"verification": {"type": "TXT"}}}
-    elif request.url.path == "/projects/project-one":
-        data = {"uuid": "project-one"}
+    elif request.url.path in {"/projects/project-one", "/sites/site-one"}:
+        data = {"uuid": request.url.path.rsplit("/", 1)[-1]}
     elif request.method == "GET":
         data = [{"id": 12}]
     else:
@@ -241,21 +390,31 @@ async def exercise(client):
     account = workspace.connections.shared("slack", 12)
     await resolve(account.remove_conversation_binding(17, 4))
     packages = workspace.plugin_packages
-    assert await resolve(packages.sources("calendar")) == [{"id": 12}]
+    assert await resolve(packages.sources("calendar")) == [source]
     assert await resolve(packages.list()) == [installed]
     assert (await resolve(packages.preview(proposal)))["digest"] == "reviewed"
     response = await resolve(packages.preview(proposal, preview_sample))
     assert response["sample"]["card"] == resolved_card
+    reviewed = await resolve(packages.preview(official))
+    assert reviewed["consumerChanges"] == consumer_changes
+    assert reviewed["tools"] == [write_tool]
+    assert (await resolve(packages.preview(mapped)))["permissions"][0][
+        "mapping"
+    ] == mapping
     assert await resolve(packages.validate(proposal)) == validation
     report = await resolve(packages.validate(proposal, [sample]))
-    assert report["status"] == "passed" and report["samples"][0]["status"] == "unavailable"
+    assert (
+        report["status"] == "passed" and report["samples"][0]["status"] == "unavailable"
+    )
     for count, status in ((7, 422), (2, 502)):
         try:
             await resolve(packages.validate(proposal, [sample] * count))
         except PlaybooksError as error:
             assert error.status == status
         else:
-            raise AssertionError("Expected rejection of excess or missing sample results")
+            raise AssertionError(
+                "Expected rejection of excess or missing sample results"
+            )
     await resolve(packages.submit(submission))
     await resolve(packages.manage(install))
     await resolve(packages.execute(preview))
@@ -264,11 +423,24 @@ async def exercise(client):
     domain = await resolve(workspace.domains.verify("domain-one"))
     assert not domain["verified"] and domain["tasks"]["verification"]["type"] == "TXT"
     await resolve(
-        workspace.chat_schedules.list(origin_conversation_id="origin", conversation_only=True)
+        workspace.chat_schedules.list(
+            origin_conversation_id="origin", conversation_only=True
+        )
     )
     await resolve(workspace.chat_schedules.update("agenda", change))
     project = await resolve(workspace.projects.get("project-one"))
     await resolve(project.schedules.create(schedule))
+    await resolve(project.plugins.update(12, project_selection))
+    await resolve(
+        project.agents.update(
+            "agent-one", {"expectedRevision": 3, "bindings": agent_bindings}
+        )
+    )
+    site = await resolve(workspace.sites.get("site-one"))
+    await resolve(site.update_connection(18, site_selection))
+    await resolve(
+        site.agents.update("agent-one", expected_revision=4, bindings=agent_bindings)
+    )
 
 
 async def main():
@@ -311,6 +483,8 @@ assert (
             "/plugin-packages/preview",
             {"proposal": proposal, "sample": preview_sample},
         ),
+        ("POST", "/plugin-packages/preview", official),
+        ("POST", "/plugin-packages/preview", mapped),
         ("POST", "/plugin-packages/preview", {"validate": True, "proposal": proposal}),
         *[
             (
@@ -334,6 +508,19 @@ assert (
         ("PUT", "/chats/schedules/agenda", change),
         ("GET", "/projects/project-one", None),
         ("POST", "/projects/project-one/schedules", schedule),
+        ("PUT", "/projects/project-one/plugins/12", project_selection),
+        (
+            "PATCH",
+            "/projects/project-one/agents/agent-one",
+            {"expectedRevision": 3, "bindings": agent_bindings},
+        ),
+        ("GET", "/sites/site-one", None),
+        ("PUT", "/sites/site-one/connections/18", site_selection),
+        (
+            "PATCH",
+            "/sites/site-one/agents/agent-one",
+            {"expectedRevision": 4, "bindings": agent_bindings},
+        ),
     ]
     * 2
 ), requests

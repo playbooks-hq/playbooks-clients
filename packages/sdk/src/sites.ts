@@ -2,13 +2,49 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import { PlaybooksError } from 'src/error.js';
 import { ManagedAgentBuilderConversations } from 'src/managed-agent-conversations.js';
+import type { PluginPackageTarget } from 'src/plugin-packages.js';
 import { action, get, identifier, listing, record, Resource } from 'src/resource.js';
 import type { Transport } from 'src/transport.js';
-import type { Identifier, ListOptions, ReleaseData, WaitOptions } from 'src/types.js';
+import type {
+	AgentPluginBinding,
+	EffectiveAgentPluginBinding,
+	Identifier,
+	ListOptions,
+	RecordData,
+	ReleaseData,
+	WaitOptions,
+} from 'src/types.js';
 
-export interface SiteAgentConnectionBinding {
-	capability: string;
-	pluginId: number;
+export type SiteAgentConnectionBinding = AgentPluginBinding;
+export interface SiteAgentData extends RecordData {
+	bindings?: EffectiveAgentPluginBinding[];
+}
+
+export type SiteConnectionReleaseUpdate = {
+	revision: string;
+	applicationRelease: PluginPackageTarget | null;
+	profile?: never;
+	status?: never;
+};
+export interface SiteConnection extends RecordData {
+	pluginId?: string;
+	key?: string;
+	serviceType?: string;
+	description?: string;
+	fields: {
+		key: string;
+		name: string;
+		description?: string | null;
+		profileScope?: string;
+		required?: boolean;
+		sensitive?: boolean;
+		options: unknown[];
+	}[];
+	workspaceConnectionId: number;
+	profiles: { status: string; profile: string; configuredFields: string[] }[];
+	/** Available to actors with management rights. */
+	revision?: string;
+	applicationRelease?: PluginPackageTarget | null;
 }
 
 export interface SiteAgentMcpBinding {
@@ -227,10 +263,11 @@ export class Site extends Resource<SiteData> {
 		const path = `${this.#path}/agents`;
 		const agentPath = (id: Identifier) => path + '/' + identifier(id);
 		return {
-			list: (options: ListOptions & { preparation?: 'draft' } = {}) => listing(this.#transport, path, options),
-			get: (id: Identifier) => get(this.#transport, agentPath(id)),
+			list: (options: ListOptions & { preparation?: 'draft' } = {}) =>
+				listing<SiteAgentData>(this.#transport, path, options),
+			get: (id: Identifier) => get<SiteAgentData>(this.#transport, agentPath(id)),
 			update: (id: Identifier, settings: SiteAgentSettingsUpdate) =>
-				action(this.#transport, agentPath(id), 'PATCH', settings),
+				action<SiteAgentData>(this.#transport, agentPath(id), 'PATCH', settings),
 			connectionOptions: (id: Identifier) => get(this.#transport, agentPath(id) + '/options'),
 			mcpBindings: (id: Identifier, options: { preparation?: 'draft' } = {}) =>
 				get(this.#transport, agentPath(id) + '/mcp-bindings', options),
@@ -422,7 +459,7 @@ export class Site extends Resource<SiteData> {
 	get connections() {
 		const path = `${this.#path}/connections`;
 		return {
-			list: async () => (await this.#transport.request(path)).data,
+			list: async (): Promise<SiteConnection[]> => (await this.#transport.request(path)).data,
 			create: (input: {
 				pluginId: string;
 				workspaceConnectionId: number;
@@ -430,8 +467,15 @@ export class Site extends Resource<SiteData> {
 			}) => action(this.#transport, path, 'POST', input),
 			update: (
 				id: Identifier,
-				input: { profile?: { data?: Record<string, unknown>; clear?: string[] }; status?: 'active' | 'disabled' },
-			) => action(this.#transport, `${path}/${identifier(id)}`, 'PUT', input),
+				input:
+					| {
+							profile?: { data?: Record<string, unknown>; clear?: string[] };
+							status?: 'active' | 'disabled';
+							revision?: never;
+							applicationRelease?: never;
+					  }
+					| SiteConnectionReleaseUpdate,
+			) => action<SiteConnection[]>(this.#transport, `${path}/${identifier(id)}`, 'PUT', input),
 			delete: (id: Identifier) => action(this.#transport, `${path}/${identifier(id)}`, 'DELETE'),
 		};
 	}

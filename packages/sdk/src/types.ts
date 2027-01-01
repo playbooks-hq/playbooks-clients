@@ -1,3 +1,5 @@
+import type { PluginPackageTarget } from 'src/plugin-packages.js';
+
 /** Server-side credentials are supplied explicitly; no local configuration is read. */
 export interface ClientOptions {
 	apiKey?: string;
@@ -493,6 +495,7 @@ export interface ProjectAgentData extends RecordData {
 	description?: string | null;
 	revision?: string | number;
 	projectId?: number;
+	bindings?: EffectiveAgentPluginBinding[];
 }
 export interface ChatComposerOverrides {
 	instructions?: string | null;
@@ -674,6 +677,19 @@ export interface ProjectAgentMcpApproval {
 	revision: string;
 	operations: string[];
 }
+export interface AgentPluginBinding {
+	capability: string;
+	pluginId: number;
+	/** Omit to keep this binding's pin. Supply null to clear it explicitly. */
+	agentRelease?: PluginPackageTarget | null;
+}
+export interface EffectiveAgentPluginBinding extends Omit<AgentPluginBinding, 'pluginId' | 'agentRelease'> {
+	pluginId: number | null;
+	name: string | null;
+	origin: 'inherited' | 'override';
+	required: boolean;
+	agentRelease?: PluginPackageTarget;
+}
 export interface ManagedAgentDefinitionInput {
 	name?: string;
 	description?: string;
@@ -682,7 +698,7 @@ export interface ManagedAgentDefinitionInput {
 		mcpApprovals?: ProjectAgentMcpApproval[];
 	};
 	bindingRequirements?: string[];
-	bindings?: Array<{ capability: string; pluginId: number }>;
+	bindings?: AgentPluginBinding[];
 	enabled?: boolean;
 }
 export interface ProjectAgentCreate extends ManagedAgentDefinitionInput {

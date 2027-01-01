@@ -4,6 +4,7 @@ import { PlaybooksError } from 'src/error.js';
 import { Files } from 'src/files.js';
 import { ManagedAgentBuilderConversations } from 'src/managed-agent-conversations.js';
 import { ProjectConversations, Runs } from 'src/operators.js';
+import type { PluginPackageTarget } from 'src/plugin-packages.js';
 import { ProjectTests } from 'src/project-tests.js';
 import { action, get, identifier, listing, record, Resource, succeeded } from 'src/resource.js';
 import type { SiteData } from 'src/sites.js';
@@ -55,6 +56,19 @@ export type SandboxConfigInput = {
 	resources?: { cpu: number; memoryGiB: number; storageGiB: number };
 	network?: Record<string, unknown>;
 };
+
+export type ProjectPluginReleaseUpdate = { revision: string } & (
+	| { projectOperatorRelease: PluginPackageTarget | null; applicationRelease?: never }
+	| { applicationRelease: PluginPackageTarget | null; projectOperatorRelease?: never }
+);
+export interface ProjectPluginAssignment extends RecordData {
+	revision?: string;
+	config?: {
+		projectOperatorRelease?: PluginPackageTarget | null;
+		applicationRelease?: PluginPackageTarget | null;
+		[key: string]: unknown;
+	};
+}
 
 export class Project<Test extends boolean = false> extends Resource<ProjectData> {
 	declare readonly id: number;
@@ -180,8 +194,12 @@ export class Project<Test extends boolean = false> extends Resource<ProjectData>
 		return { list: (options?: ListOptions) => listing(this.#transport, `${this.#path}/resource-mcps`, options) };
 	}
 	get plugins() {
+		const path = `${this.#path}/plugins`;
 		return {
-			list: (options?: ListOptions) => listing(this.#transport, `${this.#path}/plugins`, options),
+			list: (options?: ListOptions) => listing<ProjectPluginAssignment>(this.#transport, path, options),
+			/** Select or clear one reviewed release for an independent Project Sandbox assignment. */
+			update: (id: Identifier, input: ProjectPluginReleaseUpdate) =>
+				action<ProjectPluginAssignment>(this.#transport, `${path}/${identifier(id)}`, 'PUT', input),
 		};
 	}
 	get files() {

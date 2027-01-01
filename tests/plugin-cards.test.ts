@@ -1,4 +1,4 @@
-import { deepStrictEqual, equal, rejects } from "node:assert/strict";
+import { deepStrictEqual, equal, rejects, throws } from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,6 +23,8 @@ import {
   type PluginRoute,
   type PluginSampleInput,
   type PluginSourcePresentation,
+  pluginSourceProposal,
+  type PluginToolDescriptor,
 } from "@playbooks/sdk";
 
 test("collection declarations can author read cards without changing the resolved card shape", () => {
@@ -611,6 +613,185 @@ test("package validation is scoped, bounded and rejects missing or mislabeled ev
     fetch.mock.mockImplementationOnce(async () => Response.json({ data }));
     await rejects(packages.validate(proposal, [sample]), { status: 502 });
   }
+});
+
+test("official source proposals pin an explicit subset and carry reviewed consumer metadata", async ({
+  mock,
+}) => {
+  const source = {
+    status: "active",
+    key: "packing-reports",
+    name: "Packing Reports",
+    sourceRevision: "a".repeat(64),
+    operations: [
+      {
+        name: "list_reports",
+        routes: ["chat", "application/application_gateway"],
+      },
+      { name: "get_report", routes: ["chat"] },
+      { name: "unavailable", routes: [] },
+    ],
+  } as const;
+  const draft = {
+    version: "1.1.0",
+    description: "Review packing reports.",
+    operations: ["list_reports"],
+    publisher: {
+      organization: "Packing Desk",
+      domain: "packing.example",
+      support: "support@packing.example",
+      publicKey: "z".repeat(43),
+    },
+  };
+  const legacyShape = pluginSourceProposal(source, draft);
+  equal(Object.hasOwn(legacyShape.manifest, "trusted"), false);
+  equal(Object.hasOwn(legacyShape.manifest, "evidence"), false);
+  equal(Object.hasOwn(legacyShape.manifest, "http"), false);
+  const trusted = pluginSourceProposal(source, {
+    ...draft,
+    trusted: { consumers: { list_reports: ["application"] } },
+  });
+  deepStrictEqual(trusted.manifest, {
+    format: 1,
+    key: source.key,
+    name: source.name,
+    sourceRevision: source.sourceRevision,
+    audience: "official",
+    ...draft,
+    trusted: { consumers: { list_reports: ["application"] } },
+  });
+  for (const operations of [
+    [],
+    ["unavailable"],
+    ["list_reports", "list_reports"],
+  ]) {
+    throws(() => pluginSourceProposal(source, { ...draft, operations }), {
+      status: 422,
+    });
+  }
+  throws(
+    () => pluginSourceProposal({ ...source, sourceRevision: "stale" }, draft),
+    { status: 422 },
+  );
+  throws(
+    () =>
+      pluginSourceProposal(source, {
+        ...draft,
+        trusted: { consumers: { get_report: ["chat"] } },
+      }),
+    { status: 422 },
+  );
+  const tools: PluginToolDescriptor[] = [
+    {
+      id: "packing-reports/list_reports",
+      operation: "list_reports",
+      name: "List packing reports",
+      description: "Review packing reports.",
+      consumers: ["application/application_gateway"],
+      effect: "read",
+      access: {
+        authentication: "apiKey",
+        scopeBasis: "plugin_declaration",
+        scopes: [],
+        connectionRequired: true,
+        connectionScope: "workspace",
+        assignmentScope: "project",
+      },
+      approval: { mode: "consumer_policy", consequential: false },
+      verification: {
+        method: "not_applicable",
+        independentRecovery: false,
+        acknowledgement: null,
+        liveAcceptance: "not_established",
+      },
+    },
+  ];
+  tools.push({
+    ...tools[0]!,
+    id: "packing-reports/update_report",
+    operation: "update_report",
+    name: "Update packing report",
+    description: "Update an existing packing report.",
+    effect: "standard",
+    verification: {
+      method: "provider_acknowledgment",
+      independentRecovery: false,
+      acknowledgement: "observed_after_submission",
+      liveAcceptance: "not_established",
+      writeEvidence: {
+        registration: {
+          executor: "workspace_adapter",
+          readbackPlan: false,
+          interruptedObserver: false,
+        },
+        immediate: {
+          response: "observed_after_submission",
+          verification: "adapter_readback",
+        },
+        interruptedRecovery: { mode: "none" },
+        conditionalCallback: "none",
+        retryUncertain: false,
+      },
+    },
+  });
+  const mapping: NonNullable<PluginRoute["mapping"]> = {
+    request: { cursor: "page_token" },
+    response: { entries: ["reports", "items"] },
+    pagination: { inputField: "cursor", resultPath: ["paging", "next"] },
+  };
+  const mapped: PluginProposal = {
+    kind: "package",
+    manifest: {
+      format: 1,
+      key: "inventory-catalog",
+      name: "Inventory Catalog",
+      version: "1.0.0",
+      description: "Review inventory.",
+      audience: "private",
+      operations: ["list_reports"],
+      http: {
+        host: "inventory.example",
+        authentication: "none",
+        routes: {
+          list_reports: {
+            method: "GET",
+            effect: "read",
+            path: "/reports",
+            fields: ["cursor"],
+            mapping,
+          },
+        },
+      },
+    },
+  };
+  const consumerChanges = [
+    { operation: "list_reports", added: ["application"], removed: ["chat"] },
+  ];
+  const fetch = mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      data: {
+        revision: source.sourceRevision,
+        permissions: [{ mapping }],
+        consumerChanges,
+        tools,
+      },
+    }),
+  );
+  const packages = new PlaybooksSDK({
+    baseUrl: "https://platform.example",
+  }).workspaces.reference("workspace").pluginPackages;
+  const checked = await packages.preview(trusted);
+  deepStrictEqual(checked.consumerChanges, consumerChanges);
+  equal(checked.tools?.[0]?.verification.liveAcceptance, "not_established");
+  deepStrictEqual(checked.tools, tools);
+  deepStrictEqual(
+    (await packages.preview(mapped)).permissions?.[0]?.mapping,
+    mapping,
+  );
+  deepStrictEqual(
+    fetch.mock.calls.map((call) => JSON.parse(String(call.arguments[1]?.body))),
+    [trusted, mapped],
+  );
 });
 
 test("CLI emits validation JSON and exits 2 for a failed check without echoing the sample", (t) => {

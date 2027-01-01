@@ -4,7 +4,12 @@ export { PlaybooksError } from 'src/error.js';
 export { Resource, EditableResource } from 'src/resource.js';
 export { Workspace } from 'src/workspace.js';
 export { Project, Projects } from 'src/project.js';
-export type { SandboxConfigInput, SandboxServiceInput } from 'src/project.js';
+export type {
+	ProjectPluginAssignment,
+	ProjectPluginReleaseUpdate,
+	SandboxConfigInput,
+	SandboxServiceInput,
+} from 'src/project.js';
 export { createSiteRuntime } from 'src/site-runtime.js';
 export { Site, Sites } from 'src/sites.js';
 export type {
@@ -65,7 +70,14 @@ export type * from 'src/sources.js';
 export { ManagedAgentConversations, managedAgentRuntime } from 'src/managed-agent-conversations.js';
 export type { ManagedAgentOperationGrant } from 'src/managed-agent-conversations.js';
 
-export type { SiteAgentConnectionBinding, SiteAgentMcpBinding, SiteAgentSettingsUpdate } from 'src/sites.js';
+export type {
+	SiteAgentConnectionBinding,
+	SiteAgentData,
+	SiteAgentMcpBinding,
+	SiteAgentSettingsUpdate,
+	SiteConnection,
+	SiteConnectionReleaseUpdate,
+} from 'src/sites.js';
 
 export { Commands } from 'src/commands.js';
 

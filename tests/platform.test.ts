@@ -354,6 +354,76 @@ test("Site Runtime SDK fails closed on denied access and malformed operation rec
   assert.equal(fetchMock.mock.callCount(), 8);
 });
 
+test("SDK keeps reviewed release selections scoped to their explicit assignment", async (t) => {
+  const pin = { uuid: "release", digest: "a".repeat(64) };
+  const projectUpdate = {
+    revision: "project-revision",
+    projectOperatorRelease: pin,
+  };
+  const previewUpdate = {
+    revision: "preview-revision",
+    applicationRelease: pin,
+  };
+  const siteUpdate = {
+    revision: "production-revision",
+    applicationRelease: null,
+  };
+  const agentUpdate = {
+    expectedRevision: 3,
+    bindings: [{ capability: "packing", pluginId: 12, agentRelease: pin }],
+  };
+  const siteAgentUpdate = {
+    expectedRevision: 4,
+    bindings: [{ capability: "packing", pluginId: 18, agentRelease: null }],
+  };
+  const writes: unknown[] = [];
+  t.mock.method(globalThis, "fetch", async (url: URL, request: RequestInit) => {
+    if (request.method === "GET")
+      return Response.json({ data: { uuid: url.pathname.split("/").at(-1) } });
+    writes.push([
+      request.method,
+      url.pathname,
+      JSON.parse(String(request.body)),
+    ]);
+    const data =
+      url.pathname === "/sites/site-one/connections/18"
+        ? [
+            {
+              id: 18,
+              workspaceConnectionId: 19,
+              revision: "new-production-revision",
+              applicationRelease: null,
+            },
+          ]
+        : {
+            id: 12,
+            uuid: "agent-one",
+            revision: "new-project-revision",
+            config: { projectOperatorRelease: pin },
+          };
+    return Response.json({ data });
+  });
+  const workspace = new PlaybooksSDK({
+    baseUrl: "https://platform.example",
+  }).workspaces.reference("workspace-one");
+  const project = await workspace.projects.get("project-one");
+  const site = await workspace.sites.get("site-one");
+  const updated = await project.plugins.update(12, projectUpdate);
+  await project.plugins.update(12, previewUpdate);
+  const [connection] = await site.connections.update(18, siteUpdate);
+  await project.agents.update("agent-one", agentUpdate);
+  await site.agents.update("agent-one", siteAgentUpdate);
+  assert.deepEqual(updated.config?.projectOperatorRelease, pin);
+  assert.equal(connection.applicationRelease, null);
+  assert.deepEqual(writes, [
+    ["PUT", "/projects/project-one/plugins/12", projectUpdate],
+    ["PUT", "/projects/project-one/plugins/12", previewUpdate],
+    ["PUT", "/sites/site-one/connections/18", siteUpdate],
+    ["PATCH", "/projects/project-one/agents/agent-one", agentUpdate],
+    ["PATCH", "/sites/site-one/agents/agent-one", siteAgentUpdate],
+  ]);
+});
+
 test("SDK scopes Workspace Connection, domain and schedule operations and distinguishes Test models", async (t) => {
   const { workspace, requests } = await fixture(t);
   assert(!JSON.stringify(workspace).includes("test-key"));
